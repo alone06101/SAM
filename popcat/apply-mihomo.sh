@@ -5,6 +5,21 @@ CFG=${SAM_MIHOMO_CONF:-/data/adb/modules/SAM/etc/mihomo/config.yaml}
 TMP=/data/local/tmp/.sam_popcat_cfg
 [ -f "$CFG" ] || exit 0
 
+# 0) 模块更新会删掉模块内的 proxy_provider/popcat.yaml，缺失就重建
+PROV_DIR=/data/adb/modules/SAM/etc/mihomo/proxy_provider
+PROV=$PROV_DIR/popcat.yaml
+if [ ! -f "$PROV" ] && [ -d "$PROV_DIR" ]; then
+  cat > "$PROV" <<'PROVEOF'
+# PopCat headless 内核（/data/adb/popcat-core）提供的本地 socks5/http 入口
+proxies:
+  - name: "[PopCat] headless内核"
+    type: socks5
+    server: 127.0.0.1
+    port: 23334
+    udp: true
+PROVEOF
+fi
+
 # 1) 新增 popcat 文件型 provider
 if ! grep -q '^  popcat:' "$CFG"; then
   cp -f "$CFG" "$CFG.bak.popcat"

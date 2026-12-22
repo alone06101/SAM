@@ -4,7 +4,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 MOD=/data/adb/modules/SAM
-CORE=$MOD/popcat/core
+CORE=/data/adb/popcat-core
 PKG=com.popcat.app
 
 [ -d "$MOD" ] || { echo "[!] 未找到 SAM 模块：$MOD"; exit 1; }
@@ -57,9 +57,9 @@ chmod 600 "$CORE/hydra.b64"
 
 # 5) mihomo 侧：provider + 官方身份头 + 分组 + 直连规则
 cp -f "$HERE/popcat.yaml" "$MOD/etc/mihomo/proxy_provider/popcat.yaml"
-cp -f "$HERE/apply-mihomo.sh" "$MOD/popcat/apply-mihomo.sh"
-chmod 755 "$MOD/popcat/apply-mihomo.sh"
-sh "$MOD/popcat/apply-mihomo.sh"
+cp -f "$HERE/apply-mihomo.sh" "$CORE/apply-mihomo.sh"
+chmod 755 "$CORE/apply-mihomo.sh"
+sh "$CORE/apply-mihomo.sh"
 
 # 6) 开机自启
 cp -f "$HERE/99-popcat-headless.sh" /data/adb/service.d/99-popcat-headless.sh

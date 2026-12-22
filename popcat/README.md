@@ -40,6 +40,17 @@ curl -s https://api.ipify.org                                     # 走 SAM TUN 
 
 mihomo 里把「故障转移」选到 `[PopCat] headless内核`，再把「节点选择」指到「故障转移」即可（`节点选择` 的静态列表里没有 popcat 节点）。
 
+## 升级安全（重要）
+
+设备侧的运行时文件全部放在 **模块目录之外** 的 `/data/adb/popcat-core/`（libbox.so、classes5.dex、loader.dex、kstest.dex、config.json、hydra.b64、cache.db、apply-mihomo.sh），
+所以从上游 `5MayRain/SAM` 更新模块（会整包替换 `/data/adb/modules/SAM`）不会丢内核。
+
+模块更新后会冲掉两样东西：`etc/mihomo/config.yaml` 里的注入、`etc/mihomo/proxy_provider/popcat.yaml`。
+自愈由 `/data/adb/service.d/99-popcat-headless.sh` 负责：开机等 mihomo 起来后调用 `apply-mihomo.sh`，
+重建 `popcat.yaml`、重注入 provider/官方身份头/分组/规则，再走 9090 API 热重载；`scripts/update/mihomo.sh` 末尾也留了同一个钩子（模块内那份被更新覆盖时靠 service.d 兜底）。
+
+想彻底不被上游更新影响，可把 `update.json` / `update_smart.json` 的 `zipUrl` 改指自己的 fork release，或直接关掉更新检查。
+
 ## 注意
 
 - **不要再点 PopCat App 的「连接」**：它会再建一个 VpnService TUN，和 SAM 的 Meta TUN 抢默认路由，会出现偶发断网。
