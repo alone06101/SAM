@@ -351,7 +351,7 @@
    "enabled": true,
    "store_fakeip": true,
    "cache_id": "popcat",
-   "path": "/data/local/tmp/popcat-core/cache.db"
+   "path": "/data/adb/popcat-core/cache.db"
   },
   "clash_api": {
    "unified_delay": true
