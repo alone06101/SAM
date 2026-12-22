@@ -44,6 +44,17 @@ curl -s https://api.ipify.org                                     # 走 SAM TUN 
 - mihomo 这一层只有 `[PopCat] headless内核` 一个入口，43 个 imina 地区节点都在 PopCat 内核内部。
 - 内核自带 clash API（`config.json` 的 `experimental.clash_api.external_controller=127.0.0.1:9091`，`secret=popcat`），用 `pc.sh` 切：
 
+也可以在 **zashboard 里选**：zashboard 支持多后端，设置里新增一个后端
+
+```
+地址: http://127.0.0.1:9091     密钥: popcat
+```
+
+切到该后端后，「代理」页就能直接看到并点选 43 个地区节点（点完即时生效）；要管理分流/规则再切回 `http://127.0.0.1:9090`。
+（已实测 9091 的 /version /configs /proxies /rules /connections /memory /traffic 与 /proxies/<name>/delay 全部可用。）
+
+命令行等价操作：
+
 ```sh
 sh /data/adb/popcat-core/pc.sh list 香港   # 列出香港节点
 sh /data/adb/popcat-core/pc.sh 香港03      # 切过去（支持关键字）
