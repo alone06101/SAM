@@ -1,0 +1,8 @@
+# PopCat headless 内核（本模块 popcat/core）提供的本地 socks5/http 入口
+# 端口 23334 来自 ../config.json 的 mixed-in
+proxies:
+  - name: "[PopCat] headless内核"
+    type: socks5
+    server: 127.0.0.1
+    port: 23334
+    udp: true

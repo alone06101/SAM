@@ -329,3 +329,5 @@ modify_ipv6_proxy
 add_zerotier_conf
 add_easytier_conf
 add_smart_conf
+# PopCat headless 集成（可选）：config.yaml 每次重生后自动补回 popcat provider 等注入
+[ -f /data/adb/modules/SAM/popcat/apply-mihomo.sh ] && sh /data/adb/modules/SAM/popcat/apply-mihomo.sh >/dev/null 2>&1

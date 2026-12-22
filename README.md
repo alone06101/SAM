@@ -40,3 +40,13 @@ SAM 是 SmartDNS、AdGuardHome 和 Mihomo 三合一的 Magisk 模块。每一个
 - [twoone-3/AdGuardHomeForRoot](https://github.com/twoone-3/AdGuardHomeForRoot)
 - [GitMetaio/Surfing](https://github.com/GitMetaio/Surfing)
 - Kisaratan
+## 🐱 PopCat headless（可选）
+
+把 PopCat 官方 App 的私有内核（`libbox.so`，`imina/kotodama` 协议）以 app_process 方式跑成 `127.0.0.1:23334` 本地 socks5/http 入口，再作为 mihomo 的 `popcat` provider 节点接入，**不需要启动 App、不占 VpnService**。
+
+```sh
+sh <仓库路径>/popcat/install-popcat.sh     # root 一键安装
+sh <仓库路径>/popcat/uninstall-popcat.sh   # 卸载
+```
+
+细节见 [popcat/README.md](popcat/README.md)。

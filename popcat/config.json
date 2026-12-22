@@ -1,0 +1,360 @@
+{
+ "log": {
+  "level": "info",
+  "timestamp": true,
+  "redact": {
+   "disabled": false,
+   "domain_keep_prefix": 5,
+   "ipv4_keep_segments": 1,
+   "ipv6_keep_segments": 1
+  }
+ },
+ "dns": {
+  "final": "proxy_dns",
+  "reverse_mapping": true,
+  "rules": [
+   {
+    "domain_suffix": [
+     "captive.apple.com",
+     "www.appleiphonecell.com",
+     "www.airport.us",
+     "www.thinkdifferent.us"
+    ],
+    "server": "bootstrap_dns"
+   },
+   {
+    "clash_mode": "direct",
+    "rule_set": [
+     "popcat-direct"
+    ],
+    "server": "cn_dns"
+   },
+   {
+    "clash_mode": "global",
+    "server": "fake_dns"
+   },
+   {
+    "rule_set": [
+     "popcat-direct"
+    ],
+    "server": "cn_dns"
+   },
+   {
+    "rewrite_ttl": 1,
+    "rule_set": [
+     "popcat-proxy"
+    ],
+    "server": "fake_dns"
+   },
+   {
+    "query_type": "AAAA",
+    "server": "fake_dns"
+   },
+   {
+    "action": "evaluate",
+    "query_type": [
+     "A",
+     "AAAA"
+    ],
+    "server": "cn_doh",
+    "timeout": "1500ms"
+   },
+   {
+    "action": "respond",
+    "match_response": true,
+    "rule_set": [
+     "geoip-cn"
+    ]
+   },
+   {
+    "query_type": [
+     "A",
+     "AAAA"
+    ],
+    "rewrite_ttl": 1,
+    "server": "fake_dns"
+   }
+  ],
+  "servers": [
+   {
+    "detour": "默认",
+    "server": "1.0.0.1",
+    "tag": "proxy_dns",
+    "type": "https"
+   },
+   {
+    "server": "223.5.5.5",
+    "tag": "boot_doh_ali",
+    "type": "https"
+   },
+   {
+    "server": "120.53.53.53",
+    "tag": "boot_doh_tencent",
+    "type": "https"
+   },
+   {
+    "server": "2400:3200::1",
+    "tag": "boot_udp6_ali",
+    "type": "udp"
+   },
+   {
+    "server": "114.114.114.114",
+    "tag": "boot_udp_114",
+    "type": "udp"
+   },
+   {
+    "server": "223.6.6.6",
+    "tag": "boot_udp_ali",
+    "type": "udp"
+   },
+   {
+    "server": "119.29.29.29",
+    "tag": "boot_udp_tencent",
+    "type": "udp"
+   },
+   {
+    "fallback_delay": "200ms",
+    "servers": [
+     "boot_doh_ali",
+     "boot_doh_tencent",
+     "boot_udp6_ali",
+     "boot_udp_114",
+     "boot_udp_ali",
+     "boot_udp_tencent"
+    ],
+    "tag": "bootstrap_dns",
+    "type": "fallback"
+   },
+   {
+    "failure_cooldown": "30s",
+    "fallback_delay": "200ms",
+    "servers": [
+     "boot_doh_ali",
+     "boot_doh_tencent"
+    ],
+    "tag": "cn_doh",
+    "type": "fallback"
+   },
+   {
+    "fallback_delay": "1s",
+    "servers": [
+     "cn_doh",
+     "boot_udp_114",
+     "boot_udp_ali"
+    ],
+    "tag": "cn_dns",
+    "type": "fallback"
+   },
+   {
+    "inet4_range": "28.0.0.0/8",
+    "tag": "fake_dns",
+    "type": "fakeip"
+   },
+   {
+    "tag": "system_dns",
+    "type": "local"
+   }
+  ]
+ },
+ "inbounds": [
+  {
+   "type": "mixed",
+   "tag": "mixed-in",
+   "listen": "127.0.0.1",
+   "listen_port": 23334
+  }
+ ],
+ "outbound_providers": [
+  {
+   "type": "local",
+   "tag": "popcat",
+   "path": "/data/user/0/com.popcat.app/files/providers/popcat.json",
+   "allow_missing": true
+  }
+ ],
+ "outbounds": [
+  {
+   "tag": "默认",
+   "type": "selector",
+   "default": "自动选择",
+   "outbounds": [
+    "自动选择"
+   ],
+   "include_all_providers": true,
+   "interrupt_exist_connections": true
+  },
+  {
+   "tag": "自动选择",
+   "url": "http://1.1.1.1",
+   "type": "urltest",
+   "interval": "5m",
+   "tolerance": 0,
+   "include_all_providers": true
+  },
+  {
+   "tag": "直连",
+   "type": "direct",
+   "domain_strategy": "prefer_ipv4"
+  }
+ ],
+ "route": {
+  "auto_detect_interface": true,
+  "default_domain_resolver": "cn_dns",
+  "final": "默认",
+  "rule_set": [
+   {
+    "download_detour": "默认",
+    "format": "binary",
+    "initial_path": "/data/user/0/com.popcat.app/files/rule-set/geoip-cn.srs",
+    "tag": "geoip-cn",
+    "type": "remote",
+    "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/sing/geo/geoip/cn.srs"
+   },
+   {
+    "download_detour": "直连",
+    "format": "binary",
+    "initial_path": "/data/user/0/com.popcat.app/files/rule-set/popcat-direct.srs",
+    "tag": "popcat-direct",
+    "type": "remote",
+    "url": "https://pop-cat.com/rule-set/popcat-direct.srs"
+   },
+   {
+    "download_detour": "默认",
+    "format": "binary",
+    "initial_path": "/data/user/0/com.popcat.app/files/rule-set/popcat-proxy.srs",
+    "tag": "popcat-proxy",
+    "type": "remote",
+    "url": "https://pop-cat.com/rule-set/popcat-proxy.srs"
+   }
+  ],
+  "rules": [
+   {
+    "action": "sniff"
+   },
+   {
+    "action": "hijack-dns",
+    "protocol": "dns"
+   },
+   {
+    "network": "icmp",
+    "outbound": "直连"
+   },
+   {
+    "ip_is_private": true,
+    "outbound": "直连"
+   },
+   {
+    "ip_cidr": [
+     "100.64.0.0/10"
+    ],
+    "outbound": "直连"
+   },
+   {
+    "domain_suffix": [
+     ".local",
+     ".lan",
+     ".home",
+     ".home.arpa",
+     ".internal",
+     ".intranet",
+     ".localdomain"
+    ],
+    "outbound": "直连"
+   },
+   {
+    "domain_regex": "^[^.]+$",
+    "outbound": "直连"
+   },
+   {
+    "outbound": "直连",
+    "protocol": [
+     "bittorrent"
+    ]
+   },
+   {
+    "clash_mode": "direct",
+    "outbound": "直连"
+   },
+   {
+    "clash_mode": "global",
+    "outbound": "默认"
+   },
+   {
+    "domain_suffix": [
+     "captive.apple.com",
+     "www.appleiphonecell.com",
+     "www.airport.us",
+     "www.thinkdifferent.us"
+    ],
+    "outbound": "直连"
+   },
+   {
+    "domain_suffix": [
+     "push.apple.com",
+     ".push.apple.com"
+    ],
+    "outbound": "默认"
+   },
+   {
+    "domain_suffix": [
+     "googleapis.cn",
+     ".googleapis.cn"
+    ],
+    "outbound": "默认"
+   },
+   {
+    "outbound": "直连",
+    "rule_set": [
+     "popcat-direct"
+    ]
+   },
+   {
+    "outbound": "默认",
+    "rule_set": [
+     "popcat-proxy"
+    ]
+   },
+   {
+    "action": "resolve",
+    "match_only": true,
+    "mode": "and",
+    "rules": [
+     {
+      "inbound": [
+       "tun-in"
+      ],
+      "invert": true
+     },
+     {
+      "invert": true,
+      "rule_set": [
+       "popcat-direct",
+       "popcat-proxy"
+      ]
+     }
+    ],
+    "server": "cn_doh",
+    "strategy": "ipv4_only",
+    "timeout": "1500ms",
+    "type": "logical"
+   },
+   {
+    "outbound": "直连",
+    "rule_set": [
+     "geoip-cn"
+    ]
+   }
+  ]
+ },
+ "experimental": {
+  "cache_file": {
+   "enabled": true,
+   "store_fakeip": true,
+   "cache_id": "popcat",
+   "path": "/data/local/tmp/popcat-core/cache.db"
+  },
+  "clash_api": {
+   "unified_delay": true
+  }
+ }
+}
