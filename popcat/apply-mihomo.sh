@@ -62,10 +62,32 @@ if ! grep -q '^    - popcat$' "$CFG"; then
   }' "$CFG" > "$TMP" && mv -f "$TMP" "$CFG"
 fi
 
-# 4) pop-cat.com 走直连（App 身份校验/规则集下载不被代理绕掉）
-if ! grep -q 'DOMAIN-SUFFIX,pop-cat.com,DIRECT' "$CFG"; then
+# 4) 直连规则：root(headless 内核) / pop-cat.com / 内核进程 / imina 节点服务器
+#    内核以 uid0 运行，它的 urltest 与节点拨号如果不直连就会绕回 mihomo TUN 形成环路
+for RULE in 'UID,0,DIRECT' 'DOMAIN-SUFFIX,pop-cat.com,DIRECT' 'PROCESS-NAME,app_process,DIRECT' 'IP-CIDR,36.140.39.67/32,DIRECT,no-resolve'; do
+  if ! grep -qF "$RULE" "$CFG"; then
+    awk -v r="  - \"$RULE\"" '1
+      /^rules:$/ { print r }' "$CFG" > "$TMP" && mv -f "$TMP" "$CFG"
+  fi
+done
+
+# 4.5) 新增 SELECT 分组 PopCat（fallback/urltest 会自动改选，必须用 select 才能锁定）
+if ! grep -q 'name: "PopCat"' "$CFG"; then
   awk '1
-    /^rules:$/ { print "  - \"DOMAIN-SUFFIX,pop-cat.com,DIRECT\"" }' "$CFG" > "$TMP" && mv -f "$TMP" "$CFG"
+    /^proxy-groups:$/ {
+      print "  - name: \"PopCat\""
+      print "    type: select"
+      print "    use:"
+      print "      - popcat"
+    }' "$CFG" > "$TMP" && mv -f "$TMP" "$CFG"
+fi
+# 4.6) 把 PopCat 分组塞进 节点选择 的可选列表
+if ! grep -q '^      - "PopCat"$' "$CFG"; then
+  awk '{
+    print
+    if ($0 ~ /^  - name: "节点选择"$/) inN = 1
+    if (inN && $0 ~ /^      - "智能选择"$/) { print "      - \"PopCat\""; inN = 0 }
+  }' "$CFG" > "$TMP" && mv -f "$TMP" "$CFG"
 fi
 
 # 5) 校验 + 热重载（mihomo 在跑时走 9090 API，不重启服务）

@@ -38,7 +38,9 @@ curl -s --socks5-hostname 127.0.0.1:23334 https://api.ipify.org   # PopCat 官�
 curl -s https://api.ipify.org                                     # 走 SAM TUN 同出口
 ```
 
-mihomo 里把「故障转移」选到 `[PopCat] headless内核`，再把「节点选择」指到「故障转移」即可（`节点选择` 的静态列表里没有 popcat 节点）。
+mihomo 里把「节点选择」选到 **PopCat** 分组即可（apply-mihomo.sh 会自动建好这个 SELECT 分组并把「PopCat」插到「节点选择」的列表里；用 select 型是为了不让 fallback/urltest 自动跳回别的节点）。
+
+注入的直连规则（防环路，必须保留）：`UID,0,DIRECT`（headless 内核以 root 跑）、`PROCESS-NAME,app_process,DIRECT`、`IP-CIDR,36.140.39.67/32,DIRECT,no-resolve`（imina 节点服务器）、`DOMAIN-SUFFIX,pop-cat.com,DIRECT`。
 
 ## 升级安全（重要）
 
