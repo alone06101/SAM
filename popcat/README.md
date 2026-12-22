@@ -15,6 +15,7 @@
 | `config.json` | sing-box 配置：去掉了 `tun` inbound，mixed-in 改 `127.0.0.1:23334`，provider 指向 App 自己的 `providers/popcat.json`，cache 落在 `popcat/core/cache.db` |
 | `popcat.yaml` | mihomo proxy-provider 节点（`socks5 127.0.0.1:23334`） |
 | `apply-mihomo.sh` | 幂等注入 mihomo `config.yaml`：加 `popcat` provider、把 `provider1` 请求头换成 `PopCat/1.1.0 (libbox)` + `X-Brand-Id: YZTCloud`、挂进 `A` 锚点、`pop-cat.com` 直连；并 `mihomo -t` 校验 + 9090 热重载 |
+| `pc.sh` | 通过内核自带的 clash API（127.0.0.1:9091, secret=popcat）按地区切节点：`list [关键字]` / `香港03` / `now` |
 | `99-popcat-headless.sh` | `/data/adb/service.d` 开机自启脚本（等联网后拉起内核） |
 | `install-popcat.sh` / `uninstall-popcat.sh` | 一键安装 / 卸载 |
 
@@ -36,6 +37,17 @@ pidof com.popcat.app            # 应该为空：完全不需要 App 进程
 busybox netstat -ltn | grep 23334
 curl -s --socks5-hostname 127.0.0.1:23334 https://api.ipify.org   # PopCat 官方出口
 curl -s https://api.ipify.org                                     # 走 SAM TUN 同出口
+```
+
+### 选地区节点
+
+- mihomo 这一层只有 `[PopCat] headless内核` 一个入口，43 个 imina 地区节点都在 PopCat 内核内部。
+- 内核自带 clash API（`config.json` 的 `experimental.clash_api.external_controller=127.0.0.1:9091`，`secret=popcat`），用 `pc.sh` 切：
+
+```sh
+sh /data/adb/popcat-core/pc.sh list 香港   # 列出香港节点
+sh /data/adb/popcat-core/pc.sh 香港03      # 切过去（支持关键字）
+sh /data/adb/popcat-core/pc.sh now          # 看当前内核节点
 ```
 
 mihomo 里把「节点选择」选到 **PopCat** 分组即可（apply-mihomo.sh 会自动建好这个 SELECT 分组并把「PopCat」插到「节点选择」的列表里；用 select 型是为了不让 fallback/urltest 自动跳回别的节点）。

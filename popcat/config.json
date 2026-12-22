@@ -354,7 +354,9 @@
    "path": "/data/adb/popcat-core/cache.db"
   },
   "clash_api": {
-   "unified_delay": true
+   "unified_delay": true,
+   "external_controller": "127.0.0.1:9091",
+   "secret": "popcat"
   }
  }
 }
