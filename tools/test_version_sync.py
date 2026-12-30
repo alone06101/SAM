@@ -43,8 +43,10 @@ check('description 非占位', props.get('description', '').strip() != '模块�
 check('description 非空', bool(props.get('description', '').strip()))
 
 changelog = (REPO / 'changelog.md').read_text(encoding='utf-8')
+expected_header = mod.changelog_header(str(props.get('version', '')))
 check('changelog 首节为当前版本',
-      any(line.strip().lstrip('#').strip() == '2026.09.07' for line in changelog.splitlines()[:5]))
+      expected_header is not None and
+      any(line.strip().lstrip('#').strip() == expected_header for line in changelog.splitlines()[:5]))
 
 result = subprocess.run([sys.executable, str(REPO / 'tools' / 'check_version_sync.py')],
                         capture_output=True, text=True)
