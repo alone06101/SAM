@@ -1,3 +1,10 @@
+# 2026.09.07.19
+## 回填明细可点 / 默认回退告警 / 报告头带 install.warn
+- WebUI 诊断行的回填提示改为可点 `#install-warn`，点击展开 `#diag-install-warn` 显示 `install.warn` 原文（`conf-restored <时间> origin_lines=<原> lines=<后> source=backup|default`）
+- `install.warn` 含 `source=default` 时提示改红色告警「· 上次安装已回退默认配置，请重填订阅」（`.danger-text`），否则仍为「· 上次安装配置曾被回填」
+- `scripts/collect.sh` 报告信息头补 `install.warn: <首行>` 与 `setting.conf.broken 前 5 行:`（有坏文件时缩进列出）
+- 回归: `test_diag_view.py` 增明细块/可点/告警/样式/collect 报告头断言与动态 `install.warn:` 断言
+
 # 2026.09.07.18
 ## 内联重启 / 报告头行数 / 安装回填提示
 - WebUI 订阅提示块 `#diag-sub-tip` 内加内联「重启服务」按钮 `#sub-restart-action`（`service.sh restart` 后刷新服务状态/诊断结论/开关行，不用跳服务页）

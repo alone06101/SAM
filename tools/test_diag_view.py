@@ -149,6 +149,15 @@ check('webui.sh switches 输出 install_warn',
 check('订阅提示块含内联重启按钮', 'id="sub-restart-action"' in html_src)
 check('main.js 绑定内联重启并显示回填提示',
       'sub-restart-action' in js_src and '上次安装配置曾被回填' in js_src and 'map.install_warn' in js_src)
+check('监控页有 install.warn 明细块', 'id="diag-install-warn"' in html_src)
+check('main.js 回填提示可点开明细', 'install-warn' in js_src and 'diag-install-warn' in js_src
+      and 'iwBox.classList.toggle("show")' in js_src)
+check('main.js source=default 红色告警', 'source=default' in js_src
+      and '已回退默认配置，请重填订阅' in js_src and 'danger-text' in js_src)
+check('样式含 danger-text', '.danger-text {' in css_src)
+check('collect.sh 报告头写 install.warn 与 broken 前 5 行',
+      'echo "install.warn: $(head -n 1 "${TMP_PATH}/install.warn"' in collect_src
+      and 'setting.conf.broken 前 5 行' in collect_src)
 check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
 check('main.js 订阅空时点击展开提示',
       'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
@@ -309,6 +318,7 @@ try:
     check('collect 报告头含 mihomo 订阅行', 'mihomo 订阅: ' in report_text, report_text[:300])
     check('collect 报告头含 setting.conf 行数行', 'setting.conf 行数: ' in report_text, report_text[:300])
     check('collect 报告头含 setting.conf 状态行', 'setting.conf 状态: ' in report_text, report_text[:300])
+    check('collect 报告头含 install.warn 行', 'install.warn: ' in report_text, report_text[:300])
     last = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'last'],
                           capture_output=True, text=True, timeout=120)
     kv_last = parse(last.stdout)

@@ -359,13 +359,30 @@ async function updateSwitchState() {
         " · IPv6DNS: " + (map.block_ipv6_dns || "-") +
         " · 订阅: " + subText;
     if (map.install_warn) {
-        box.innerHTML += ' <span class="warn-text">· 上次安装配置曾被回填</span>';
+        const iwDefault = map.install_warn.indexOf("source=default") >= 0;
+        const iwLabel = iwDefault
+            ? "· 上次安装已回退默认配置，请重填订阅"
+            : "· 上次安装配置曾被回填";
+        box.innerHTML += ' <span id="install-warn" class="warn-text clickable' +
+            (iwDefault ? " danger-text" : "") + '">' + iwLabel + '</span>';
     }
     const subTipBox = document.getElementById("diag-sub-tip");
     if (subTipBox) {
         box.classList.toggle("clickable", subEmpty);
         box.onclick = subEmpty ? () => subTipBox.classList.toggle("show") : null;
         if (!subEmpty) subTipBox.classList.remove("show");
+    }
+    // install.warn 明细: 点诊断行的回填提示展开原行数/回填行数/来源/时间
+    const iwBox = document.getElementById("diag-install-warn");
+    const iwSpan = document.getElementById("install-warn");
+    if (iwBox && iwSpan) {
+        iwBox.textContent = "install.warn: " + map.install_warn;
+        iwSpan.onclick = (ev) => {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            iwBox.classList.toggle("show");
+        };
+    } else if (iwBox) {
+        iwBox.classList.remove("show");
     }
 }
 

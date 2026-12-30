@@ -384,3 +384,8 @@ body {
     cursor: pointer;
     text-decoration: underline dotted;
 }
+
+.danger-text {
+    color: #ff5c5c;
+    font-weight: 600;
+}

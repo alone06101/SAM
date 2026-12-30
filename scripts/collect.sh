@@ -178,6 +178,15 @@ do_collect(){
         else
             echo "setting.conf 状态: 正常"
         fi
+        if [ -f "${TMP_PATH}/install.warn" ]; then
+            echo "install.warn: $(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)"
+        else
+            echo "install.warn: 无"
+        fi
+        if [ -f "${MODULE_PATH}/setting.conf.broken" ]; then
+            echo "setting.conf.broken 前 5 行:"
+            head -n 5 "${MODULE_PATH}/setting.conf.broken" 2>/dev/null | sed 's/^/    /'
+        fi
     } >> "${REPORT}"
 
     section "服务状态与取证标记"
