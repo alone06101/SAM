@@ -24,7 +24,7 @@ jobs:
 
       # hosts/锁回归用例会在 /data/adb/modules/SAM 搭沙盒
       - name: 准备沙盒目录
-        run: sudo mkdir -p /data/adb/modules && sudo chown -R "$USER" /data/adb/modules
+        run: sudo mkdir -p /data/adb/modules /data/adb/SAM-backup && sudo chown -R "$USER" /data/adb/modules /data/adb/SAM-backup
 
       # --no-write: 只校验，不改仓库里的文件；CRLF 现在也会让 --check 失败
       - name: 检查模块
