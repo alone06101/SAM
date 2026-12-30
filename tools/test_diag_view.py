@@ -12,7 +12,10 @@
   8. 动态: desc.sh 在 module.prop 写入 🩺守护 状态段
   9. 动态: --view 落盘 tmp/diag.view，webui.sh diagcached 返回同份缓存
  10. 动态: collect.sh last 空目录提示「暂无报告」，生成报告后给出 name/size/path
+ 11. 动态: collect.sh recent 3 输出 name|size|mtime 行
+ 12. 动态: desc.sh 守护缺失时只在 running 态写 SERVICE-EVENT(测试用 SAM_DESC_NO_SPAWN=1 不拉起)
 """
+import os
 import pathlib
 import re
 import shutil
@@ -110,6 +113,17 @@ check('collect.sh 有 last_report', 'last_report(){' in collect_src)
 check('collect.sh 有 last 分支', '    last)' in collect_src)
 check('collect.sh last 输出 name/size/mtime',
       'echo "name=' in collect_src and 'echo "size=' in collect_src and 'echo "mtime=' in collect_src)
+check('collect.sh 有 recent_reports', 'recent_reports(){' in collect_src)
+check('collect.sh 有 recent 分支', '    recent)' in collect_src)
+check('collect.sh recent 用竖线分隔', '|$(wc -c' in collect_src)
+check('监控页有报告历史折叠', '<summary>报告历史</summary>' in html_src)
+check('监控页有历史列表容器', 'id="diag-collect-history"' in html_src)
+check('main.js 定义 updateCollectHistory', 'function updateCollectHistory(' in js_src)
+check('main.js 调 collect recent 3', 'webui.sh collect recent 3' in js_src)
+check('main.js 初始化调用 updateCollectHistory', 'updateCollectHistory();' in js_src)
+check('desc.sh 守护缺失记事件', 'record_service_event "desc: watchdog missing"' in desc_src)
+check('desc.sh 只在 running 态自愈', 'case "$(cat "${TMP_PATH}/service.state" 2>/dev/null)" in' in desc_src)
+check('desc.sh 支持 SAM_DESC_NO_SPAWN 守卫', 'SAM_DESC_NO_SPAWN' in desc_src)
 
 # --- 动态断言 ---
 try:
@@ -184,6 +198,48 @@ try:
     check('collect last 输出 name', (kv_last.get('name') or '').startswith('SAM-report-'), last.stdout[-200:])
     check('collect last size 是数字', (kv_last.get('size') or '').isdigit(), last.stdout[-200:])
     check('collect last 输出 path', bool(kv_last.get('path')), last.stdout[-200:])
+
+    recent = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'recent', '3'],
+                            capture_output=True, text=True, timeout=120)
+    check('collect recent 退出 0', recent.returncode == 0, recent.stderr[-200:])
+    recent_lines = [l for l in recent.stdout.splitlines() if '|' in l]
+    check('collect recent 至少一行', len(recent_lines) >= 1, recent.stdout[-200:])
+    check('collect recent 行含 3 字段', all(l.count('|') == 2 for l in recent_lines),
+          str(recent_lines)[-200:])
+    check('collect recent name 是报告名', bool(recent_lines) and recent_lines[0].startswith('SAM-report-'),
+          str(recent_lines)[-200:])
+
+    # 宿主(与设备共享进程命名空间)可能已有 watchdog 在跑，此时 desc 走存活分支，
+    # 缺失事件断言只在没有宿主 watchdog 的环境(CI)里校验
+    host_watchdog = subprocess.run(['pgrep', '-f', '/data/adb/modules/SAM/scripts/watchdog.sh'],
+                                   capture_output=True, text=True)
+    if host_watchdog.stdout.strip():
+        desc_host = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
+                                   capture_output=True, text=True, timeout=120,
+                                   env=dict(os.environ, SAM_DESC_NO_SPAWN='1'))
+        check('宿主 desc.sh 退出 0', desc_host.returncode == 0, desc_host.stderr[-200:])
+        prop_now = (SANDBOX / 'module.prop').read_text(encoding='utf-8')
+        check('宿主有 watchdog 时 desc 走存活分支',
+              ('[存活]' in prop_now) or ('[存活·缺服务]' in prop_now), prop_now[-200:])
+    else:
+        log_path = SANDBOX / 'tmp' / 'module.log'
+        log_before = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''
+        desc2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
+                               capture_output=True, text=True, timeout=120)
+        check('desc.sh 无状态退出 0', desc2.returncode == 0, desc2.stderr[-200:])
+        log_after = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''
+        check('非 running 不写 desc 缺失事件',
+              'desc: watchdog missing' not in log_after[len(log_before):], log_after[-200:])
+
+        # running 态 + SAM_DESC_NO_SPAWN=1: 只记事件不真拉起(避免 CI 起循环)
+        (SANDBOX / 'tmp' / 'service.state').write_text('running\n', encoding='utf-8')
+        env = dict(os.environ, SAM_DESC_NO_SPAWN='1')
+        desc3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
+                               capture_output=True, text=True, timeout=120, env=env)
+        check('desc.sh running 态退出 0', desc3.returncode == 0, desc3.stderr[-200:])
+        log_after2 = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''
+        check('running 态写 desc 缺失事件',
+              'desc: watchdog missing' in log_after2, log_after2[-200:])
 
     # desc.sh 在沙盒里执行后 module.prop 应带上守护状态段
     desc = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],

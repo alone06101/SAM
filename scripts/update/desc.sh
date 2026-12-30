@@ -50,6 +50,23 @@ if pgrep -f "${SCRIPTS_PATH}/watchdog.sh" >/dev/null 2>&1; then
     [ ${#stop_service} -gt 15 ] && out_content+="[存活·缺服务]" || out_content+="[存活]"
 else
     out_content+="[缺失]"
+    # 描述刷新时发现守护缺失：只在模块自称 running 时记事件并触发拉起，
+    # 停止态(stopped*/stopped-by-wifi)不拉起，避免把用户主动停掉的服务又拉活
+    case "$(cat "${TMP_PATH}/service.state" 2>/dev/null)" in
+        running)
+            record_service_event "desc: watchdog missing"
+            log "e" "描述刷新: 守护进程缺失，触发拉起 supervisor/watchdog"
+            if [ "${SAM_DESC_NO_SPAWN:-0}" != "1" ]; then
+                if pgrep -f "${SCRIPTS_PATH}/supervisor.sh" >/dev/null 2>&1; then
+                    detach_exec sh "${SCRIPTS_PATH}/watchdog.sh" >/dev/null 2>&1
+                else
+                    detach_exec sh "${SCRIPTS_PATH}/supervisor.sh" >/dev/null 2>&1
+                fi
+            fi
+            ;;
+        *)
+            ;;
+    esac
 fi
 
 out_content+=" 📢注意: 所有服务默认账号和密码都是root"

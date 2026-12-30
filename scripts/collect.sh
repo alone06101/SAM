@@ -12,6 +12,7 @@
 #   sh collect.sh share    额外复制一份到 /sdcard/Download，方便手机端直接发送
 #   sh collect.sh list     列出已有报告
 #   sh collect.sh last     输出最新一份报告的 path/name/size/mtime(key=value)
+#   sh collect.sh recent 3 输出最近 3 份报告(name|size|mtime)
 #
 # 安全:
 #   报告含订阅链接、节点地址、DNS 查询与内网信息，默认只写 root 可读目录；
@@ -244,6 +245,26 @@ list_reports(){
     ls -lh "${OUT_DIR}"/SAM-report-*.txt 2>/dev/null || echo "暂无报告"
 }
 
+# 最近 N 份报告(供 WebUI 监控页折叠列表)，每份一行: name|size|mtime
+recent_reports(){
+    max_reports="${1:-3}"
+    case "${max_reports}" in ''|*[!0-9]*) max_reports=3 ;; esac
+    [ "${max_reports}" -gt 10 ] && max_reports=10
+    if [ ! -d "${OUT_DIR}" ]; then
+        echo "暂无报告"
+        return 0
+    fi
+    recent_list=$(ls -t "${OUT_DIR}"/SAM-report-*.txt 2>/dev/null | head -n "${max_reports}")
+    if [ -z "${recent_list}" ]; then
+        echo "暂无报告"
+        return 0
+    fi
+    echo "${recent_list}" | while IFS= read -r recent_file; do
+        [ -f "${recent_file}" ] || continue
+        echo "${recent_file##*/}|$(wc -c < "${recent_file}" 2>/dev/null | tr -d ' ')|$(date -r "${recent_file}" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
+    done
+}
+
 # 最新一份报告(供 WebUI 监控页显示「上次报告」)，输出 key=value
 last_report(){
     if [ ! -d "${OUT_DIR}" ]; then
@@ -271,12 +292,16 @@ case "${1}" in
     last)
         last_report
         ;;
+    recent)
+        recent_reports "${2:-3}"
+        ;;
     *)
-        echo "用法: collect.sh [share|list|last]"
+        echo "用法: collect.sh [share|list|last|recent N]"
         echo "  无参数  生成报告到 ${OUT_DIR}"
         echo "  share   生成报告并复制一份到 ${SHARE_DIR}"
         echo "  list    列出已有报告"
         echo "  last    输出最新一份报告(path/name/size/mtime key=value)"
+        echo "  recent [N]  输出最近 N 份报告(默认 3)，每份一行 name|size|mtime"
         exit 1
         ;;
 esac

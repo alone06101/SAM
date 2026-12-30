@@ -275,6 +275,7 @@ async function monitorControls(text) {
     updateDiagView(null, true);   // 先用 tmp/diag.view 缓存秒开
     updateDiagView();             // 再实时刷新一次
     updateCollectLast();          // 上次取证报告信息
+    updateCollectHistory();       // 报告历史(最近 3 份)
     
 })().catch((err) => 'null')
 
@@ -340,6 +341,24 @@ async function collectDiagnose() {
     if (box) box.textContent = exported || ("取证: " + (lines.pop() || "已完成"));
     showToast(exported ? "取证报告已导出到下载目录" : "取证完成，见诊断卡");
     updateCollectLast();
+    updateCollectHistory();
+}
+
+// 报告历史(最近 3 份): 读 collect.sh recent 3 的 name|size|mtime 行
+async function updateCollectHistory() {
+    const box = document.getElementById("diag-collect-history");
+    if (!box) return;
+    const out = await exec(`su -c "${scripts_path}/webui.sh collect recent 3"`);
+    const text = (out.stdout || "").trim();
+    if (!text || text.indexOf("暂无报告") === 0) {
+        box.textContent = "暂无";
+        return;
+    }
+    const lines = text.split("\n").filter(line => line.indexOf("|") > 0);
+    box.innerHTML = lines.map(line => {
+        const parts = line.split("|");
+        return "· " + parts[0] + "<br>" + parts[1] + " 字节 · " + parts[2];
+    }).join("<br>");
 }
 
 // 上次取证报告: 读 collect.sh last 的 path/name/size/mtime

@@ -1,3 +1,10 @@
+# 2026.09.07.8
+## 新增能力
+- `collect.sh recent [N]` 子命令: 输出最近 N 份报告(默认 3，上限 10)，每份一行 `name|size|mtime`，无报告回「暂无报告」
+- 监控页诊断卡新增可折叠「报告历史」: `<details>` 里列最近 3 份报告的名字 / 字节数 / 时间，初始化与每次「取证」后刷新
+- `desc.sh` 守护缺失自愈: 描述刷新时若 watchdog 不在且 `tmp/service.state` 为 running，写一条 `[SERVICE-EVENT] desc: watchdog missing`，再触发拉起——有 supervisor 就拉 watchdog，没有就拉 supervisor；停止态不拉起；`SAM_DESC_NO_SPAWN=1` 时只记事件不拉起
+- `tools/test_diag_view.py` 扩展: 断言 recent 子命令与折叠列表、desc 缺失事件(CI 无宿主 watchdog 路径)与 SAM_DESC_NO_SPAWN 守卫；宿主已有 watchdog 时改断言存活分支
+
 # 2026.09.07.7
 ## 新增能力
 - `collect.sh last` 子命令: 输出最新一份报告的 `path=` / `name=` / `size=` / `mtime=`(key=value)，无报告时回「暂无报告」
