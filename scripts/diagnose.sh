@@ -87,6 +87,9 @@ diag_conclusion(){
         else
             echo "  服务处于停止状态(${d_state})：模块主动停止（手动/保存配置/卸载/重启流程），不是被系统杀。"
         fi
+    elif [ "${d_state}" = "running" ] && [ "${d_down}" -gt 0 ] && [ "${d_watchdog_dead}" -eq 0 ]; then
+        echo "  守护(watchdog)仍在运行，但有 ${d_down} 个已启用服务进程缺失：守护循环会按配置补齐启动。"
+        echo "  下一步：看 tmp/<服务>.out 与 module.log 里该服务的启动失败原因(常见：未填订阅地址、配置校验不过、端口占用)。"
     elif [ "${d_state}" = "running" ] && [ "${d_watchdog_dead}" -eq 1 ]; then
         echo "  watchdog 未运行：服务已失去守护（当前是否在运行见上面的进程列表）。"
         echo "  恢复：服务页「软重启后恢复」或 sh scripts/service.sh start；长期：无限制后台、锁定最近任务。"
@@ -290,6 +293,7 @@ diag_view(){
     fi
 
     v_down=0
+    v_disabled=0
     v_watchdog_dead=0
     for v_service in smartdns AdGuardHome mihomo watchdog.sh; do
         v_pid=$(pidof "${v_service}" 2>/dev/null)
@@ -297,6 +301,15 @@ diag_view(){
         if [ -z "${v_pid}" ]; then
             if [ "${v_service}" = "watchdog.sh" ]; then
                 v_watchdog_dead=1
+                continue
+            fi
+            case "${v_service}" in
+                smartdns) v_enable_key="SMARTDNS_ENABLE" ;;
+                AdGuardHome) v_enable_key="AGH_ENABLE" ;;
+                mihomo) v_enable_key="MIHOMO_ENABLE" ;;
+            esac
+            if [ "$(cfg "${v_enable_key}")" = "false" ]; then
+                v_disabled=$((v_disabled + 1))
             else
                 v_down=$((v_down + 1))
             fi
@@ -346,6 +359,7 @@ diag_view(){
 
     echo "state=${v_state:-unknown}"
     echo "services_down=${v_down}"
+    echo "services_disabled=${v_disabled}"
     echo "watchdog_dead=${v_watchdog_dead}"
     echo "heartbeat_age=${v_age}"
     echo "boot_state=${v_boot}"

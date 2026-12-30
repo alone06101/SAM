@@ -309,5 +309,6 @@ async function updateDiagView(watchSec) {
     if (v6box) v6box.textContent = "IPv6 DNS 阻断: 累计 " + (map.v6_block || "0") +
         " · 增量 " + (map.v6_delta || "0") + " (" + (map.watch_sec || "0") + "s)" +
         " · 心跳 " + (map.heartbeat_age || "-") + "s" +
-        " · 服务停止 " + (map.services_down || "?");
+        " · 服务停止 " + (map.services_down || "?") +
+        " · 未启用 " + (map.services_disabled || "0");
 }

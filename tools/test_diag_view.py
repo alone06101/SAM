@@ -8,6 +8,7 @@
   4. 静态: main.js 有 updateDiagView()，调用 webui.sh diagview，且初始化时刷新
   5. 动态: 沙盒执行 diagnose.sh --view 输出 12 个键，conclusion 非空
   6. 动态: diagnose.sh --view 3 走 watch 分支，watch_sec=3 且 v6_delta 为数字
+  7. 动态: 关闭 MIHOMO_ENABLE 后该服务算 services_disabled 而非 services_down
 """
 import pathlib
 import re
@@ -19,9 +20,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SANDBOX = pathlib.Path('/data/adb/modules/SAM')
 fails = []
 
-KEYS = ('state', 'services_down', 'watchdog_dead', 'heartbeat_age', 'boot_state',
-        'start_fail', 'wifi_stops', 'peer_alive', 'v6_block', 'v6_delta',
-        'watch_sec', 'conclusion')
+KEYS = ('state', 'services_down', 'services_disabled', 'watchdog_dead', 'heartbeat_age',
+        'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
+        'v6_delta', 'watch_sec', 'conclusion')
 
 
 def check(name, cond, detail=''):
@@ -102,6 +103,25 @@ try:
     check('--view 3 记录 watch_sec=3', kv2.get('watch_sec') == '3', res2.stdout[-300:])
     check('--view 3 v6_delta 是数字', (kv2.get('v6_delta') or '').lstrip('-').isdigit(), res2.stdout[-300:])
     check('--view 3 结果含 conclusion', bool(kv2.get('conclusion')), res2.stdout[-300:])
+
+    # 未启用的服务不计入 services_down，单列 services_disabled
+    conf = SANDBOX / 'setting.conf'
+    conf.write_text(conf.read_text(encoding='utf-8').replace('MIHOMO_ENABLE=true', 'MIHOMO_ENABLE=false'),
+                    encoding='utf-8')
+    res3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                          capture_output=True, text=True, timeout=120)
+    kv3 = parse(res3.stdout)
+    check('禁用服务时 services_disabled=1', kv3.get('services_disabled') == '1', res3.stdout[-300:])
+    down = int(kv3.get('services_down') or -1)
+    dis = int(kv3.get('services_disabled') or -1)
+    base_down = int(kv.get('services_down') or -1)
+    base_dis = int(kv.get('services_disabled') or -1)
+    # 宿主上 smartdns/AdGuardHome 可能本来就在跑，所以只比较"关闭后 down 不增、disabled 变 1"
+    check('默认 services_disabled=0', base_dis == 0, f'dis={base_dis}')
+    check('禁用后 disabled=1', dis == 1, f'dis={dis}')
+    check('未启用服务不计入 down', down <= base_down, f'base_down={base_down} down={down}')
+    check('down+disabled 不超过 3 个服务', base_down + base_dis <= 3 and down + dis <= 3,
+          f'base={base_down}+{base_dis} now={down}+{dis}')
 finally:
     if SANDBOX.exists():
         shutil.rmtree(SANDBOX)

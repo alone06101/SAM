@@ -4,7 +4,8 @@
 - `webui.sh diagview [秒]` 转发分支: 供 WebUI 监控页直接消费
 - 监控页新增「诊断」卡片: 运行开关概览(`switch-state`)、结论行、IPv6 DNS 阻断累计/增量/心跳/服务停止数，带「刷新」与「采样」两个按钮(采样按 15 秒跑 `--view 15`)
 - 监控页初始化自动拉取一次诊断结论与开关概览，不再需要手动触发
-- 新增 `tools/test_diag_view.py`: 静态断言 + 沙盒实跑 `--view`/`--view 3`；CI 增至 17 套
+- `diag_view` 把开关为 false 的服务算作 `services_disabled`，不再混进 `services_down`；结论新增「守护存活但已启用服务缺失」分支
+- 新增 `tools/test_diag_view.py`: 静态断言 + 沙盒实跑 `--view`/`--view 3`/禁用服务统计；CI 增至 17 套
 
 # 2026.09.07.3
 ## 新增能力
