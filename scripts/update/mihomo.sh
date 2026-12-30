@@ -5,7 +5,7 @@ source "/data/adb/modules/SAM/scripts/base.sh"
 content=$(cat "${MIHOMO_PATH}/base.yaml")
 
 # 获取 SmartDNS 端口
-SMARTDNS_PORT=$(cat ${SMARTDNS_CONF} | grep "bind" | sed -n "s/bind.*:\(.*\)/\1/p")
+SMARTDNS_PORT=$(cat ${SMARTDNS_CONF} | grep "^bind " | head -1 | sed -n "s/bind.*:\(.*\)/\1/p")
 
 # DNS 端口
 if [ ${MODULE_DNS_MODE} = 1 ] && [ ${SMARTDNS_ENABLE} = true ] && [ $(isRun ${SMARTDNS_BIN} "pid") ]; then

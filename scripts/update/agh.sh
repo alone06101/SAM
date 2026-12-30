@@ -5,7 +5,7 @@ source "/data/adb/modules/SAM/scripts/base.sh"
 content=$(cat ${AGH_CONF})
 
 # 获取 SmartDNS 端口
-SMARTDNS_PORT=$(cat ${SMARTDNS_CONF} | grep "bind" | sed -n "s/bind.*:\(.*\)/\1/p")
+SMARTDNS_PORT=$(cat ${SMARTDNS_CONF} | grep "^bind " | head -1 | sed -n "s/bind.*:\(.*\)/\1/p")
 
 # 修改配置
 modify_conf(){
