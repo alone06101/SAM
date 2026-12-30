@@ -28,6 +28,17 @@ def check(name, cond, detail=''):
         fails.append(f'{name} {detail}'.strip())
 
 
+def clear_dir(path):
+    """清空目录内容但保留目录本身: /data/adb 由 root 拥有，runner 无权删除其下自建目录"""
+    if not path.exists():
+        return
+    for child in path.iterdir():
+        if child.is_dir():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+
+
 def prepare():
     if SANDBOX.exists():
         shutil.rmtree(SANDBOX)
@@ -107,8 +118,7 @@ try:
     check('写后配置语法合法', syntax.returncode == 0, syntax.stderr[-200:])
 
     # 6. 备份
-    if BACKUP_ROOT.exists():
-        shutil.rmtree(BACKUP_ROOT)
+    clear_dir(BACKUP_ROOT)
     bk = run_backup('save')
     check('backup save 退出 0', bk.returncode == 0, bk.stderr[-300:])
     done = [d for d in BACKUP_ROOT.glob('*/') if (d / '.complete').is_file()] if BACKUP_ROOT.exists() else []
@@ -123,8 +133,7 @@ try:
 finally:
     if SANDBOX.exists():
         shutil.rmtree(SANDBOX)
-    if BACKUP_ROOT.exists():
-        shutil.rmtree(BACKUP_ROOT)
+    clear_dir(BACKUP_ROOT)
 
 if fails:
     print('[x] 配置读写 / 备份恢复回归失败:')
