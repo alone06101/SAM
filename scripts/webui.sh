@@ -122,6 +122,7 @@ get_switch_state(){
         ''|'()') echo "sub_url=empty" ;;
         *) echo "sub_url=set" ;;
     esac
+    [ -n "${sub_raw}" ] && echo "sub_url_value=${sub_raw}"
     echo "lan=${LAN_ACCESS}"
     echo "block_ipv6_dns=${BLOCK_IPV6_DNS}"
     echo "ad_block=${AD_BLOCK_ENABLE}"
@@ -133,8 +134,12 @@ get_switch_state(){
         echo "install_warn=${inst_warn}"
         inst_warn_at=$(echo "${inst_warn}" | awk 'NF>=3 {print $2" "$3}')
         inst_warn_source=$(echo "${inst_warn}" | sed -n 's/.*source=\([^ ]*\).*/\1/p')
+        inst_warn_origin=$(echo "${inst_warn}" | sed -n 's/.*origin_lines=\([^ ]*\).*/\1/p')
+        inst_warn_lines=$(echo "${inst_warn}" | sed -n 's/.*lines=\([^ ]*\).*/\1/p')
         [ -n "${inst_warn_at}" ] && echo "install_warn_at=${inst_warn_at}"
         [ -n "${inst_warn_source}" ] && echo "install_warn_source=${inst_warn_source}"
+        [ -n "${inst_warn_origin}" ] && echo "install_warn_origin=${inst_warn_origin}"
+        [ -n "${inst_warn_lines}" ] && echo "install_warn_lines=${inst_warn_lines}"
     fi
 }
 

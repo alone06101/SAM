@@ -1,3 +1,10 @@
+# 2026.09.07.23
+## 键值完全化 / 回滚恢复命令按钮 / cleanup_stale_tmp 统一清理
+- `scripts/webui.sh` `get_switch_state()`：再增 `install_warn_origin`、`install_warn_lines` 两个键，另输出 `sub_url_value=<SUB_URL 原值>`（非空时）
+- `webroot/js/main.js`：`iwInfo` 改由 `install_warn_at/origin/lines/source` 四个独立键直接拼出，键缺失才退 `parseInstallWarn` 兜底；新增 `shSingleQuote()` 与 `#install-warn-fix-restore`「复制恢复命令」按钮（`awk -v v=SUB_URL=<原值> '/^SUB_URL=/{print v; next}{print}'` 写入 `.tmp` 再 `mv` 回 `setting.conf` 并 `service.sh restart`），仅 `sub_url_value` 非空且不等于 `()` 时显示
+- `scripts/watchdog.sh`：把两段 30 天清理抽成 `cleanup_stale_tmp()` 函数（`for cs_f in install.warn service.abnormal diag.view`，service.abnormal 仍需 `desc-watchdog-missing` 标记），逐文件写「守护: 清理过期 <名>(超过 30 天)」，本轮有清理时额外写汇总「守护: 清理 N 个过期 tmp 文件」，循环体只留 `cleanup_stale_tmp`
+- 回归: `test_diag_view.py` 增 cleanup_stale_tmp 函数/三文件名/汇总日志断言、switches 新键断言、main.js 键值化与恢复命令按钮断言，动态增 `install_warn_origin=1`、`install_warn_lines=129`、`sub_url_value=` 与删除后 origin/lines 键不再输出
+
 # 2026.09.07.22
 ## switches 独立键 install_warn_source/at / 复制修复命令按钮 / 30 天清理 service.abnormal
 - `scripts/webui.sh` `get_switch_state()`：install.warn 存在时额外输出 `install_warn_at=<日期 时间>`（awk `NF>=3`）与 `install_warn_source=<backup|default>` 两个独立键

@@ -378,16 +378,15 @@ async function updateSwitchState() {
     if (iwBox && iwSpan) {
         iwBox.textContent = "";
         const iwParsed = parseInstallWarn(map.install_warn);
-        // switches 独立键 install_warn_at / install_warn_source 优先，老版行格式兜底 parseInstallWarn
+        // switches 独立键齐全时完全键值化，parseInstallWarn 只做老设备兜底
         const iwSourceByKey = map.install_warn_source === "default" ? "默认配置"
             : (map.install_warn_source === "backup" ? "备份" : "");
-        const iwInfo = iwParsed
-            ? { at: map.install_warn_at || iwParsed.at,
-                origin: iwParsed.origin, lines: iwParsed.lines,
-                source: iwSourceByKey || iwParsed.source }
-            : ((map.install_warn_at || iwSourceByKey)
-                ? { at: map.install_warn_at || "-", origin: "-", lines: "-", source: iwSourceByKey || "-" }
-                : null);
+        const iwInfo = (iwParsed || map.install_warn_at || iwSourceByKey)
+            ? { at: map.install_warn_at || (iwParsed ? iwParsed.at : "-"),
+                origin: map.install_warn_origin || (iwParsed ? iwParsed.origin : "-"),
+                lines: map.install_warn_lines || (iwParsed ? iwParsed.lines : "-"),
+                source: iwSourceByKey || (iwParsed ? iwParsed.source : "-") }
+            : null;
         const iwLine = document.createElement("div");
         iwLine.textContent = iwInfo
             ? ("回填时间: " + iwInfo.at + " · 原 " + iwInfo.origin + " 行 → " +
@@ -432,6 +431,22 @@ async function updateSwitchState() {
             showToast(copied ? "修复命令已复制：改掉订阅地址后到终端执行" : "复制失败，请手写修复命令");
         };
         iwActions.appendChild(iwFix);
+        // 复制恢复命令: 用当前 SUB_URL 原值拼 awk 一行，误改后可回滚
+        const restoreRaw = (map.sub_url_value || "").trim();
+        if (restoreRaw && restoreRaw !== "()") {
+            const iwFixRestore = document.createElement("button");
+            iwFixRestore.id = "install-warn-fix-restore";
+            iwFixRestore.className = "action-btn toggle-btn enable";
+            iwFixRestore.textContent = "复制恢复命令";
+            iwFixRestore.onclick = async (ev) => {
+                if (ev && ev.stopPropagation) ev.stopPropagation();
+                const restoreLine = "SUB_URL=" + restoreRaw;
+                const restoreCmd = `awk -v v=${shSingleQuote(restoreLine)} '/^SUB_URL=/{print v; next}{print}' ${module_path}/setting.conf > ${module_path}/setting.conf.tmp && mv ${module_path}/setting.conf.tmp ${module_path}/setting.conf && ${scripts_path}/service.sh restart`;
+                const copied = await copyPlainText(restoreCmd);
+                showToast(copied ? "恢复命令已复制：执行后回到原订阅" : "复制失败，请手写恢复命令");
+            };
+            iwActions.appendChild(iwFixRestore);
+        }
         iwBox.appendChild(iwActions);
         iwSpan.onclick = (ev) => {
             if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -545,6 +560,11 @@ async function updateCollectLast() {
         " · " + (map.size || "?") + " 字节" +
         " · " + (map.mtime || "-");
     box.setAttribute("data-report", map.name || "");
+}
+
+// shell 单引号转义: 把任意字符串安全拼进复制出来的 sh 命令
+function shSingleQuote(text) {
+    return "'" + String(text).replace(/'/g, "'\\''") + "'";
 }
 
 // 复制任意纯文本: clipboard 优先，WebView 不支持时退回 execCommand

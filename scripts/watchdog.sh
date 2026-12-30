@@ -82,6 +82,31 @@ rotate_all_logs(){
     rotate_append_log "${TMP_PATH}/${MIHOMO_BIN}.log"
 }
 
+# 清理过期的 tmp 诊断残留: install.warn / service.abnormal(仅守护缺失标记) / diag.view，超过 30 天丢弃
+cleanup_stale_tmp(){
+    cs_now=$(date +%s)
+    cs_n=0
+    for cs_f in install.warn service.abnormal diag.view; do
+        cs_path="${TMP_PATH}/${cs_f}"
+        [ -f "${cs_path}" ] || continue
+        if [ "${cs_f}" = "service.abnormal" ]; then
+            grep -q "desc-watchdog-missing" "${cs_path}" 2> /dev/null || continue
+        fi
+        cs_mtime=$(stat -c %Y "${cs_path}" 2> /dev/null)
+        case "${cs_mtime}" in
+            ''|*[!0-9]*) continue ;;
+        esac
+        if [ $((cs_now - cs_mtime)) -ge 2592000 ]; then
+            rm -f "${cs_path}" 2> /dev/null
+            cs_n=$((cs_n + 1))
+            log "i" "守护: 清理过期 ${cs_f}(超过 30 天)"
+        fi
+    done
+    if [ ${cs_n} -gt 0 ]; then
+        log "i" "守护: 清理 ${cs_n} 个过期 tmp 文件"
+    fi
+}
+
 any_dns_service(){
     isRun ${SMARTDNS_BIN} || isRun ${AGH_BIN} || isRun ${MIHOMO_BIN}
 }
@@ -302,33 +327,7 @@ while true; do
         rotate_all_logs
     fi
 
-    # 过期 install.warn 清理: 超过 30 天的安装回填提示自动丢弃
-    if [ -f "${TMP_PATH}/install.warn" ]; then
-        iw_mtime=$(stat -c %Y "${TMP_PATH}/install.warn" 2> /dev/null)
-        case "${iw_mtime}" in
-            ''|*[!0-9]*) : ;;
-            *)
-                if [ $(( $(date +%s) - iw_mtime )) -ge 2592000 ]; then
-                    rm -f "${TMP_PATH}/install.warn" 2> /dev/null
-                    log "i" "守护: 清理过期 install.warn(超过 30 天)"
-                fi
-                ;;
-        esac
-    fi
-
-    # 过期 service.abnormal 清理: 超过 30 天的守护缺失标记自动丢弃
-    if [ -f "${TMP_PATH}/service.abnormal" ] && grep -q "desc-watchdog-missing" "${TMP_PATH}/service.abnormal" 2> /dev/null; then
-        ab_mtime=$(stat -c %Y "${TMP_PATH}/service.abnormal" 2> /dev/null)
-        case "${ab_mtime}" in
-            ''|*[!0-9]*) : ;;
-            *)
-                if [ $(( $(date +%s) - ab_mtime )) -ge 2592000 ]; then
-                    rm -f "${TMP_PATH}/service.abnormal" 2> /dev/null
-                    log "i" "守护: 清理过期 service.abnormal(超过 30 天)"
-                fi
-                ;;
-        esac
-    fi
+    cleanup_stale_tmp
 
     # 每天自动备份一次配置(BACKUP_CONF=true)；失败按小时重试，避免每轮刷日志
     if [ "${BACKUP_CONF}" = "true" ]; then

@@ -172,31 +172,40 @@ check('main.js 明细块带复制 SUB_URL 模板按钮',
       'install-warn-copy' in js_src and '复制 SUB_URL 模板' in js_src
       and 'function copyPlainText' in js_src and 'SUB_URL=("")' in js_src
       and 'copyPlainText(tpl)' in js_src)
-check('watchdog.sh 清理超过 30 天的 install.warn',
-      'TMP_PATH}/install.warn' in watchdog_src
-      and 'stat -c %Y "${TMP_PATH}/install.warn"' in watchdog_src
+check('watchdog.sh cleanup_stale_tmp 清理过期 install.warn/service.abnormal/diag.view',
+      'cleanup_stale_tmp(){' in watchdog_src
+      and 'for cs_f in install.warn service.abnormal diag.view; do' in watchdog_src
+      and 'cs_path="${TMP_PATH}/${cs_f}"' in watchdog_src
+      and 'stat -c %Y "${cs_path}"' in watchdog_src
       and '2592000' in watchdog_src
-      and '清理过期 install.warn(超过 30 天)' in watchdog_src
-      and 'rm -f "${TMP_PATH}/install.warn"' in watchdog_src)
+      and 'grep -q "desc-watchdog-missing"' in watchdog_src
+      and '守护: 清理过期 ${cs_f}(超过 30 天)' in watchdog_src
+      and '守护: 清理 ${cs_n} 个过期 tmp 文件' in watchdog_src
+      and '    cleanup_stale_tmp' in watchdog_src)
 check('webui.sh switches 输出 install_warn_at / install_warn_source 独立键',
       'echo "install_warn_at=${inst_warn_at}"' in webui_src
       and 'echo "install_warn_source=${inst_warn_source}"' in webui_src
       and 'NF>=3 {print $2" "$3}' in webui_src
       and r's/.*source=\([^ ]*\).*/\1/p' in webui_src)
-check('main.js 优先用 install_warn_source/at 独立键并兜底 parseInstallWarn',
+check('webui.sh switches 输出 install_warn_origin/lines 与 sub_url_value',
+      'echo "install_warn_origin=${inst_warn_origin}"' in webui_src
+      and 'echo "install_warn_lines=${inst_warn_lines}"' in webui_src
+      and 'echo "sub_url_value=${sub_raw}"' in webui_src
+      and r's/.*origin_lines=\([^ ]*\).*/\1/p' in webui_src
+      and r's/.*lines=\([^ ]*\).*/\1/p' in webui_src)
+check('main.js 完全键值化并兜底 parseInstallWarn',
       'map.install_warn_source' in js_src and 'map.install_warn_at' in js_src
+      and 'map.install_warn_origin' in js_src and 'map.install_warn_lines' in js_src
       and 'iwSourceByKey' in js_src and 'iwInfo' in js_src)
+check('main.js 明细块带回滚恢复命令按钮',
+      'install-warn-fix-restore' in js_src and '复制恢复命令' in js_src
+      and 'function shSingleQuote' in js_src and 'map.sub_url_value' in js_src
+      and 'awk -v v=' in js_src and 'print v; next' in js_src)
 check('main.js 明细块带复制修复命令按钮并排',
       'install-warn-fix' in js_src and '复制修复命令' in js_src
       and 'sed -i ' in js_src and '/service.sh restart' in js_src
       and 'sub-tip-actions' in js_src)
 check('样式含 sub-tip-actions', '.sub-tip-actions {' in css_src)
-check('watchdog.sh 清理超过 30 天的 service.abnormal',
-      'stat -c %Y "${TMP_PATH}/service.abnormal"' in watchdog_src
-      and 'desc-watchdog-missing' in watchdog_src
-      and 'ab_mtime' in watchdog_src
-      and '清理过期 service.abnormal(超过 30 天)' in watchdog_src
-      and 'rm -f "${TMP_PATH}/service.abnormal"' in watchdog_src)
 check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
 check('main.js 订阅空时点击展开提示',
       'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
@@ -259,12 +268,18 @@ try:
     check('switches 动态输出 install_warn_at 与 install_warn_source',
           'install_warn_at=2026-12-30 20:10:00' in sw.stdout
           and 'install_warn_source=default' in sw.stdout, sw.stdout[-300:])
+    check('switches 动态输出 install_warn_origin 与 install_warn_lines',
+          'install_warn_origin=1' in sw.stdout
+          and 'install_warn_lines=129' in sw.stdout, sw.stdout[-300:])
+    check('switches 动态输出 sub_url_value',
+          'sub_url_value=' in sw.stdout, sw.stdout[-40])
     iw_file.unlink()
     sw2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'switches'],
                          capture_output=True, text=True, timeout=120)
     check('删除 install.warn 后 switches 不再输出', 'install_warn=' not in sw2.stdout, sw2.stdout[-300:])
     check('删除 install.warn 后 switches 也不再输出独立键',
-          'install_warn_at=' not in sw2.stdout and 'install_warn_source=' not in sw2.stdout,
+          'install_warn_at=' not in sw2.stdout and 'install_warn_source=' not in sw2.stdout
+          and 'install_warn_origin=' not in sw2.stdout and 'install_warn_lines=' not in sw2.stdout,
           sw2.stdout[-300:])
     check('--view services_down_names 有值', bool(kv.get('services_down_names')), res.stdout[-300:])
     check('--view mihomo_sub 是 set/empty', kv.get('mihomo_sub') in ('set', 'empty'), res.stdout[-300:])
