@@ -278,6 +278,8 @@ def main():
         "scripts/setting.sh",
         "scripts/setting_api.sh",
         "scripts/backup.sh",
+        "scripts/diagnose.sh",
+        "scripts/collect.sh",
         "scripts/watchdog.sh",
         "scripts/supervisor.sh",
         "scripts/webui.sh",

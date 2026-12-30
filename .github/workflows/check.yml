@@ -24,7 +24,7 @@ jobs:
 
       # hosts/锁回归用例会在 /data/adb/modules/SAM 搭沙盒
       - name: 准备沙盒目录
-        run: sudo mkdir -p /data/adb/modules /data/adb/SAM-backup && sudo chown -R "$USER" /data/adb/modules /data/adb/SAM-backup
+        run: sudo mkdir -p /data/adb/modules /data/adb/SAM-backup /data/adb/SAM-debug && sudo chown -R "$USER" /data/adb/modules /data/adb/SAM-backup /data/adb/SAM-debug
 
       # --no-write: 只校验，不改仓库里的文件；CRLF 现在也会让 --check 失败
       - name: 检查模块
@@ -43,48 +43,51 @@ jobs:
       - name: WebUI JavaScript 语法检查
         run: node --check webroot/js/main.js && node --check webroot/js/kernelsu.js
 
-      # --- 15 套回归 ---
-      - name: 1/15 打包器门禁
+      # --- 16 套回归 ---
+      - name: 1/16 打包器门禁
         run: python tools/test_pack_gate.py
 
-      - name: 2/15 版本同步回归
+      - name: 2/16 版本同步回归
         run: python tools/test_version_sync.py
 
-      - name: 3/15 监听地址收敛回归
+      - name: 3/16 监听地址收敛回归
         run: python tools/test_listen_scope.py
 
-      - name: 4/15 SmartDNS 参数回归
+      - name: 4/16 SmartDNS 参数回归
         run: python tools/test_smartdns_params.py
 
-      - name: 5/15 Hosts DNS 重写回归
+      - name: 5/16 Hosts DNS 重写回归
         run: python tools/test_hosts_dns.py
 
-      - name: 6/15 叠挂卸载回归
+      - name: 6/16 叠挂卸载回归
         run: python tools/test_umount_layers.py
 
-      - name: 7/15 watchdog 逻辑回归
+      - name: 7/16 watchdog 逻辑回归
         run: python tools/test_watchdog_logic.py
 
-      - name: 8/15 日志轮转回归
+      - name: 8/16 日志轮转回归
         run: python tools/test_log_rotate.py
 
-      - name: 9/15 supervisor/initrc 回归
+      - name: 9/16 supervisor/initrc 回归
         run: python tools/test_supervisor.py
 
-      - name: 10/15 WebUI 监控页回归
+      - name: 10/16 WebUI 监控页回归
         run: python tools/test_webui_monitor.py
 
-      - name: 11/15 service.sh 生命周期回归
+      - name: 11/16 service.sh 生命周期回归
         run: python tools/test_service_lifecycle.py
 
-      - name: 12/15 锁与 detach 回归
+      - name: 12/16 锁与 detach 回归
         run: python tools/test_lock_detach.py
 
-      - name: 13/15 WebUI 异步/监控回归
+      - name: 13/16 WebUI 异步/监控回归
         run: node --test tools/test_webui_async.cjs
 
-      - name: 14/15 配置键五处一致性回归
+      - name: 14/16 配置键五处一致性回归
         run: python tools/test_setting_keys.py
 
-      - name: 15/15 配置读写与备份恢复回归
+      - name: 15/16 配置读写与备份恢复回归
         run: python tools/test_config_api.py
+
+      - name: 16/16 只读诊断与一键取证回归
+        run: python tools/test_diagnose.py
