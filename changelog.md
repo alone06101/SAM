@@ -1,3 +1,15 @@
+# 2026.09.07.2
+## 新增能力
+- 配置读写 API `setting_api.sh`: `get` / `set KEY=VALUE...` / `setarr KEY 值...` / `apply` / `cron get|set` / `logview` / `clearlog`，事务写入(任一键非法整体回滚)、写前清洗 BOM/CRLF、写后 mksh 语法自检、只替换目标行保留注释与顺序
+- WebUI 转发分支 `webui.sh config <子命令>` 与 `webui.sh backup <子命令>`
+- 配置备份 `backup.sh`: `/data/adb/SAM-backup/<时间戳>/` 备份 setting.conf/三服务配置/黑白名单/hosts/定时任务/广告保留清单，带 `.complete` 标记，最多保留 5 份，restore 前先拍当前快照
+- 每日自动备份: `BACKUP_CONF=true` 时守护循环每天跑一次 `backup.sh save`，失败 1 小时重试
+## 优化
+- WiFi 黑名单落地: `service.sh start` 先查当前 SSID，命中黑名单写 `stopped-by-wifi` 并跳过启动；WiFi 状态未知时保持原状态不盲启
+- 网络刷新落地: `refresh_network`(开关一次飞行模式) + `NETWORK_REFRESH` 开关，自动刷新 10 分钟节流，`force` 立即刷新
+- 服务互斥锁: `service.sh start/stop/restart/reload` 与 watchdog 守护循环共用 `service` 目录锁，reload 前主动释放避免自锁
+- 新增 `tools/test_config_api.py`(真实沙盒: get/set/setarr/非法值拒绝/批量回滚/备份 `.complete`)；CI 增至 15 套
+
 # 2026.09.07.1
 ## 上游能力移植
 - 直通模式 `BYPASS_ENABLE`: 开启后撤销 DNS 劫持、暂停 Mihomo，服务进程与 WebUI 保持运行，系统改用网络下发 DNS
