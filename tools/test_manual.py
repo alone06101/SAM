@@ -8,6 +8,7 @@
   4. 静态: webui.sh 转发 manual/aghreset，pack required 登记三份新脚本
   5. 动态: 沙盒 manual.sh 无参数/未知子命令/status/install 缺参/install 不存在 zip
   6. 动态: 沙盒 run.sh 已是 root 直通、缺参报用法、--args-file 不存在报错
+  7. 静态: uninstall.sh 上游对齐(now 入口/备份/ad 恢复/残留清理)、WebUI 维护卡 manual 按钮、desc 事件行带结论
 """
 import os
 import pathlib
@@ -71,6 +72,38 @@ check('customize.sh 留模块外恢复入口', 'SAM-activate.sh' in customize_sr
 check('customize.sh 延迟自动激活', 'autoactivate' in customize_src and 'sys.boot_completed' in customize_src)
 check('webui.sh 转发 manual', '    manual)' in webui_src and 'manual.sh" "$@"' in webui_src)
 check('webui.sh 转发 aghreset', '    aghreset)' in webui_src and 'agh_reset.sh" "$@"' in webui_src)
+# --- uninstall.sh 上游对齐 + WebUI manual 快捷动作 + desc 事件结论 ---
+uninstall_src = (REPO / 'uninstall.sh').read_text(encoding='utf-8')
+html_src = (REPO / 'webroot' / 'index.html').read_text(encoding='utf-8')
+mainjs_src = (REPO / 'webroot' / 'js' / 'main.js').read_text(encoding='utf-8')
+desc_src = (REPO / 'scripts' / 'update' / 'desc.sh').read_text(encoding='utf-8')
+
+check('uninstall.sh 有 now 立即卸载入口', '[ "$1" = "now" ]' in uninstall_src)
+check('uninstall.sh now 走 manual.sh uninstall', 'manual.sh" uninstall' in uninstall_src)
+check('uninstall.sh 备份失败中止卸载', '配置备份失败，已中止卸载' in uninstall_src)
+check('uninstall.sh ad 恢复失败中止卸载', '广告文件未全部恢复，已中止卸载' in uninstall_src)
+check('uninstall.sh 清广告备份清单', 'SAM-ad-hold.list' in uninstall_src)
+check('uninstall.sh 叠挂摘到 8 层', 'umount_try' in uninstall_src and '-le 8' in uninstall_src)
+check('uninstall.sh 清模块外恢复入口',
+      'SAM-activate.sh' in uninstall_src and 'SAM-activate.log' in uninstall_src)
+check('uninstall.sh 清历史版本与残留',
+      'SAM.previous' in uninstall_src and 'SAM.rejected' in uninstall_src and 'SAM.old' in uninstall_src)
+check('uninstall.sh 不再写 /sdcard 备份', 'Mihomo配置.yaml' not in uninstall_src and '不依赖 /sdcard' in uninstall_src)
+check('uninstall.sh 不后台化卸载', '} &' not in uninstall_src)
+check('WebUI 维护卡含三个 manual 按钮',
+      all(k in html_src for k in ('manual-resume-action', 'manual-activate-action',
+                                  'manual-uninstall-action', 'manual-state')))
+check('WebUI 维护卡标注 manual 子命令', 'scripts/manual.sh resume | activate | uninstall' in html_src)
+check('main.js 绑定三个 manual 按钮',
+      all(k in mainjs_src for k in ('bindManualAction("manual-resume-action", "resume"',
+                                    'bindManualAction("manual-activate-action", "activate"',
+                                    'bindManualAction("manual-uninstall-action", "uninstall"')))
+check('main.js 卸载按钮双击确认', '再点确认' in mainjs_src)
+check('main.js manualAction 调 webui.sh manual', 'webui.sh manual ${cmd}' in mainjs_src)
+check('desc.sh 事件行带 down 与诊断结论',
+      'desc: watchdog missing down=${down_services} conclusion=${desc_conclusion}' in desc_src)
+check('desc.sh 先落 abnormal 再取结论', desc_src.index('service.abnormal') < desc_src.index('desc_conclusion='))
+
 for f in ('scripts/manual.sh', 'scripts/run.sh', 'scripts/agh_reset.sh'):
     check(f'pack required 登记 {f}', f'"{f}"' in pack_src)
 

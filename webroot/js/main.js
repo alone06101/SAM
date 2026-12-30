@@ -279,6 +279,30 @@ async function monitorControls(text) {
             copyDiagConclusion();
         });
     }
+    // 免重启维护(manual.sh): 恢复运行 / 激活 / 立即卸载(破坏性动作双击确认)
+    function bindManualAction(id, cmd, label, confirmTwice) {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        let armedAt = 0;
+        btn.addEventListener('click', () => {
+            if (confirmTwice) {
+                const now = Date.now();
+                if (now - armedAt > 5000) {
+                    armedAt = now;
+                    btn.textContent = "再点确认";
+                    showToast("5 秒内再点一次执行" + label);
+                    setTimeout(() => { btn.textContent = label; armedAt = 0; }, 5000);
+                    return;
+                }
+                armedAt = 0;
+                btn.textContent = label;
+            }
+            manualAction(cmd, label);
+        });
+    }
+    bindManualAction("manual-resume-action", "resume", "恢复运行", false);
+    bindManualAction("manual-activate-action", "activate", "激活", false);
+    bindManualAction("manual-uninstall-action", "uninstall", "立即卸载", true);
     updateDiagView(null, true);   // 先用 tmp/diag.view 缓存秒开
     updateDiagView();             // 再实时刷新一次
     updateCollectLast();          // 上次取证报告信息
@@ -445,4 +469,19 @@ async function copyDiagConclusion() {
         } catch (e) {}
     }
     showToast(done ? "结论已复制" : "复制失败：请长按结论文本手动选择");
+}
+
+// 免重启维护快捷动作: 调 webui.sh manual <cmd>，回显最后一行输出
+async function manualAction(cmd, label) {
+    showToast("正在" + label + "......");
+    try {
+        const out = await exec(`su -c "${scripts_path}/webui.sh manual ${cmd}"`);
+        const text = ((out && out.stdout) || "").trim();
+        const last = text.split("\n").pop() || "";
+        showToast(label + "完成" + (last ? ": " + last : ""));
+    } catch (e) {
+        showToast(label + "失败");
+    }
+    updateServiceStatus();
+    updateDiagView();
 }

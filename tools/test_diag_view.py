@@ -128,7 +128,8 @@ check('监控页有关键行勾选', 'id="diag-head-key"' in html_src)
 check('样式含 report-filter', '.report-filter {' in css_src)
 check('main.js 勾选联动', 'function bindReportFilter(' in js_src)
 check('main.js key 过滤参数', '40 key' in js_src)
-check('desc.sh 缺失时刷新诊断缓存', 'diagnose.sh" --view > /dev/null 2>&1' in desc_src)
+check('desc.sh 缺失时刷新诊断缓存', 'desc_diag_out=$(sh "${SCRIPTS_PATH}/diagnose.sh" --view 2>/dev/null)' in desc_src)
+check('desc.sh 从 --view 输出提取 conclusion', "sed -n 's/^conclusion=//p'" in desc_src)
 check('desc.sh 异常标记带缺失服务名', 'down_services=' in desc_src and 'down=${down_services}' in desc_src)
 check('desc.sh 存活时清 desc 缺失标记',
       'rm -f "${TMP_PATH}/service.abnormal"' in desc_src and 'grep -q "desc-watchdog-missing"' in desc_src)
@@ -154,7 +155,10 @@ check('监控页有历史列表容器', 'id="diag-collect-history"' in html_src)
 check('main.js 定义 updateCollectHistory', 'function updateCollectHistory(' in js_src)
 check('main.js 调 collect recent 3', 'webui.sh collect recent 3' in js_src)
 check('main.js 初始化调用 updateCollectHistory', 'updateCollectHistory();' in js_src)
-check('desc.sh 守护缺失记事件', 'record_service_event "desc: watchdog missing"' in desc_src)
+check('desc.sh 守护缺失记事件带结论',
+      'record_service_event "desc: watchdog missing down=${down_services} conclusion=${desc_conclusion}"' in desc_src)
+check('desc.sh 取不到结论时回落短文案',
+      'record_service_event "desc: watchdog missing down=${down_services}"' in desc_src)
 check('desc.sh 只在 running 态自愈', 'case "$(cat "${TMP_PATH}/service.state" 2>/dev/null)" in' in desc_src)
 check('desc.sh 支持 SAM_DESC_NO_SPAWN 守卫', 'SAM_DESC_NO_SPAWN' in desc_src)
 
@@ -325,6 +329,9 @@ try:
         log_after2 = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''
         check('running 态写 desc 缺失事件',
               'desc: watchdog missing' in log_after2, log_after2[-200:])
+        check('running 态事件行带 down= 与 conclusion=',
+              'desc: watchdog missing down=' in log_after2 and 'conclusion=' in log_after2,
+              log_after2[-300:])
         abnormal = SANDBOX / 'tmp' / 'service.abnormal'
         check('running 态打 service.abnormal 标记',
               abnormal.is_file() and 'desc-watchdog-missing' in abnormal.read_text(encoding='utf-8'),

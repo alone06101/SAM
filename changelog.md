@@ -1,3 +1,10 @@
+# 2026.09.07.13
+## 守护缺失事件与维护快捷入口
+- `scripts/update/desc.sh`: 守护缺失事件行带诊断结论 —— 先落 `service.abnormal` 再跑 `diagnose.sh --view` 取 `conclusion=`，写入 `[SERVICE-EVENT] desc: watchdog missing down=<缺失服务> conclusion=<带前缀结论>`；取不到结论时退回 `desc: watchdog missing down=<缺失服务>`
+- WebUI 服务页新增「维护」卡: `manual-resume-action`(恢复运行) / `manual-activate-action`(激活) / `manual-uninstall-action`(立即卸载，5 秒内双击确认)，分别调 `webui.sh manual resume|activate|uninstall`，完成后刷新服务状态与诊断结论
+- `uninstall.sh` 换上游版: 新增 `sh uninstall.sh now` 立即卸载入口(走 `manual.sh uninstall`)；卸载前 `backup.sh save`，BACKUP_CONF=true 时备份失败中止；`ad.sh recovery` 失败保留 `SAM-ad-hold.list` 并中止；叠挂摘除上限 8 层；同步清理 `SAM-activate.sh` / `SAM-activate.log` / `SAM.previous` / `SAM.rejected.*` / `SAM.old.*`；移除旧 `/sdcard/Mihomo配置.yaml` 备份与后台 `&` 卸载
+- 回归: `tools/test_manual.py` 增 uninstall 对齐 / WebUI 维护卡 / desc 事件结论断言，`tools/test_diag_view.py` 断言事件行含 `down=` 与 `conclusion=`
+
 # 2026.09.07.12
 ## 上游 install/recovery 流程移植
 - `scripts/manual.sh`（上游同源）: `activate` / `autoactivate` / `repair` / `resume` / `start` / `stop` / `restart` / `uninstall` / `status` / `install <zip>`，免重启激活与卸载、zip 成员路径穿越校验、卸载前备份

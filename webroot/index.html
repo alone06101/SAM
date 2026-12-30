@@ -72,6 +72,23 @@
                 <button class="service-btn stop-service">停止服务</button>
                 <button class="service-btn restart-service">重启服务</button>
             </div>
+
+            <!-- 免重启维护(scripts/manual.sh): 恢复运行 / 激活 / 立即卸载 -->
+            <div class="content-section">
+                <h3>维护</h3>
+                <div class="service-item" data-id="1">
+                    <div class="service-info">
+                        <h4>免重启激活 | 恢复运行 | 立即卸载</h4>
+                        <div class="service-desc">对应 scripts/manual.sh resume | activate | uninstall</div>
+                        <span id="manual-state" class="service-status status-inactive">就绪</span>
+                    </div>
+                    <div class="service-actions">
+                        <button id="manual-resume-action" class="action-btn toggle-btn enable">恢复运行</button>
+                        <button id="manual-activate-action" class="action-btn toggle-btn enable">激活</button>
+                        <button id="manual-uninstall-action" class="action-btn toggle-btn disable">立即卸载</button>
+                    </div>
+                </div>
+            </div>
             
         </div>
         
