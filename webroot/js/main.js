@@ -49,8 +49,19 @@ async function updateServiceStatus() {
     updateMonitorStatus("wifi","wifi-monitor-status","wifi-monitor-action","wifi-monitor-pid");
     updateMonitorStatus("host","host-monitor-status","host-monitor-action","host-monitor-pid");
     updateMonitorStatus("module","module-monitor-status","module-monitor-action","module-monitor-pid");
+    updateMonitorStatus("watchdog","watchdog-monitor-status","watchdog-monitor-action","watchdog-monitor-pid");
+    updateMonitorStatus("supervisor","supervisor-monitor-status","supervisor-monitor-action","supervisor-monitor-pid");
     
    updateServiceStatus();
+}
+
+// 监控项说明
+function monitorDesc(value) {
+    if ( value == "module" ) return " | 监听模块开关，模块启用则运行程序，模块禁用则停止程序";
+    if ( value == "wifi" ) return " | 监听已连接WIFI，监听到WIFI在黑名单内则停止服务，反之则启动";
+    if ( value == "watchdog" ) return " | 每 5 秒自检：服务掉线拉起、规则重建、日志轮转、配置变化重载";
+    if ( value == "supervisor" ) return " | 每 30 秒确认守护循环存活，守护丢失时重新拉起";
+    return " | 监听 hosts 文件，修改文件实时生效";
 }
 
 // 更新监控状态
@@ -60,19 +71,24 @@ async function updateMonitorStatus(value, status, action, showPid) {
     const monitor_action = document.getElementById(action);
     if ( monitor.stdout == "已运行" ) {
         var pid = await exec(`su -c "${scripts_path}/webui.sh pid ${value}"`);
-        document.getElementById(showPid).innerHTML = "PID: " + pid.stdout + ( value == "module" ? " | 监听模块开关，模块启用则运行程序，模块禁用则停止程序" : value == "wifi" ? " | 监听已连接WIFI，监听到WIFI在黑名单内则停止服务，反之则启动" : " | 监听 hosts 文件，修改文件实时生效" );
+        document.getElementById(showPid).innerHTML = "PID: " + pid.stdout + monitorDesc(value);
         monitor_status.innerHTML = "已运行";
         monitor_status.classList.remove('status-inactive');
         monitor_status.classList.add('status-active')
         monitor_action.classList.add('disable');
         monitor_action.textContent = "禁用";
     } else {  
-        document.getElementById(showPid).innerHTML = "PID: null" + ( value == "module" ? " | 监听模块开关，模块启用则运行程序，模块禁用则停止程序" : value == "wifi" ? " | 监听已连接WIFI，监听到WIFI在黑名单内则停止服务，反之则启动。若没有在设置文件添加黑名单，则无法启动监听" : " | 监听 hosts 文件，修改文件实时生效" );      
+        document.getElementById(showPid).innerHTML = "PID: null" + monitorDesc(value);
         monitor_status.innerHTML = "未运行";
         monitor_status.classList.remove('status-active');
         monitor_status.classList.add('status-inactive');
         monitor_action.classList.remove('disable');
         monitor_action.textContent = "启用";
+    }
+    // 守护/监督由自动机制维护，按钮只显示状态
+    if ( value == "watchdog" || value == "supervisor" ) {
+        monitor_action.classList.add('disable');
+        monitor_action.textContent = "自动";
     }
 }
 
@@ -217,6 +233,16 @@ async function monitorControls(text) {
     const wifi_monitor_action = document.getElementById("wifi-monitor-action");
     wifi_monitor_action.addEventListener('click', () => {
         monitorControls("wifi");
+    });
+
+    // 守护/监督按钮：只提示由自动机制维护
+    ["watchdog-monitor-action","supervisor-monitor-action"].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn) {
+            btn.addEventListener('click', () => {
+                showToast("守护由自动机制维护（supervisor / init），无需手动开关");
+            });
+        }
     });
     
 })().catch((err) => 'null')

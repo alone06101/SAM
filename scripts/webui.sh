@@ -56,6 +56,16 @@ get_monitor_pid(){
         echo ${pid}
         return
     fi
+    pid=$(pgrep -f "${SCRIPTS_PATH}/watchdog.sh")
+    if [ ${1} = "watchdog" ]; then
+        echo ${pid}
+        return
+    fi
+    pid=$(pgrep -f "${SCRIPTS_PATH}/supervisor.sh")
+    if [ ${1} = "supervisor" ]; then
+        echo ${pid}
+        return
+    fi
 }
 
 # 杀死监控
@@ -73,6 +83,10 @@ start_monitor(){
         ${SCRIPTS_PATH}/wifi.monitor.sh > /dev/null 2>&1 &
     elif [ ${1} = "host" ] && [ -z "${pid}" ]; then
         inotifyd "${INOTIFY_PATH}/host.sh" "${MODULE_PATH}/etc" &
+    elif [ ${1} = "watchdog" ] && [ -z "${pid}" ]; then
+        detach_exec sh "${SCRIPTS_PATH}/watchdog.sh" > /dev/null 2>&1
+    elif [ ${1} = "supervisor" ] && [ -z "${pid}" ]; then
+        detach_exec sh "${SCRIPTS_PATH}/supervisor.sh" > /dev/null 2>&1
     elif [ -z "$pid" ]; then
         inotifyd "${INOTIFY_PATH}/module.sh" "${MODULE_PATH}" &
     fi    
