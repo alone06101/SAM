@@ -26,6 +26,9 @@ if [ -f "${MODPATH}/scripts/manual.sh" ]; then
     chmod 700 "/data/adb/SAM-activate.sh" 2>/dev/null
 fi
 
+# 包里带一份默认配置副本: 安装脚本写坏且没有可用备份时的兜底
+cp -f "${MODPATH}/setting.conf" "${MODPATH}/setting.conf.default" 2>/dev/null
+
 # 设置输出内容
 out_content=$(cat "${MODPATH}/setting.conf")
 # 旧设置内容
@@ -120,6 +123,8 @@ setting_line_count(){
 conf_lines=$(setting_line_count "${MODPATH}/setting.conf")
 case "${conf_lines}" in ''|*[!0-9]*) conf_lines=0 ;; esac
 if [ "${conf_lines}" -lt 20 ]; then
+    # 坏配置留证，方便事后比对丢了什么
+    cp -f "${MODPATH}/setting.conf" "${MODPATH}/setting.conf.broken" 2>/dev/null
     conf_restored=""
     for backup_dir in $(ls -1dt /data/adb/SAM-backup/*/ 2>/dev/null); do
         backup_conf="${backup_dir}setting.conf"
@@ -134,9 +139,16 @@ if [ "${conf_lines}" -lt 20 ]; then
         break
     done
     if [ -n "${conf_restored}" ]; then
-        ui_print "⚠️ setting.conf 行数异常，已从备份回填: ${conf_restored} (${conf_lines} 行)"
+        ui_print "⚠️ setting.conf 行数异常，已从备份回填: ${conf_restored} (${conf_lines} 行；坏文件已存 setting.conf.broken)"
     else
-        ui_print "⚠️ setting.conf 只有 ${conf_lines} 行且无有效备份可回填，请在 WebUI 或手工补回订阅与开关"
+        default_lines=$(setting_line_count "${MODPATH}/setting.conf.default")
+        case "${default_lines}" in ''|*[!0-9]*) default_lines=0 ;; esac
+        if [ "${default_lines}" -ge 20 ] && cp -f "${MODPATH}/setting.conf.default" "${MODPATH}/setting.conf"; then
+            conf_lines="${default_lines}"
+            ui_print "⚠️ 无有效备份，已回退为包内默认配置: ${conf_lines} 行（坏文件已存 setting.conf.broken）"
+        else
+            ui_print "⚠️ setting.conf 只有 ${conf_lines} 行且无可用默认配置，请在 WebUI 或手工补回订阅与开关"
+        fi
     fi
 fi
 ui_print "📄 setting.conf: ${conf_lines} 行"

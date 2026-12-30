@@ -155,6 +155,10 @@ try:
           'setting_line_count' in customize_src and '"${conf_lines}" -lt 20' in customize_src)
     check('customize.sh 自检从备份回填', '已从备份回填' in customize_src and '/data/adb/SAM-backup/' in customize_src)
     check('customize.sh 自检打印行数', 'setting.conf: ${conf_lines} 行' in customize_src)
+    check('customize.sh 保留包内默认配置副本',
+          'setting.conf.default' in customize_src and 'cp -f "${MODPATH}/setting.conf" "${MODPATH}/setting.conf.default"' in customize_src)
+    check('customize.sh 坏配置留证 .broken', 'setting.conf.broken' in customize_src)
+    check('customize.sh 无备份时回退默认配置', '已回退为包内默认配置' in customize_src)
     check('customize.sh 自检在安装完成之前',
           customize_src.index('setting_line_count') < customize_src.index('安装完成'))
     conf_lines = (REPO / 'setting.conf').read_text(encoding='utf-8').splitlines()
@@ -193,6 +197,10 @@ try:
     check('自检: 行数异常时从备份回填', '已从备份回填' in sc.stdout, sc.stdout[-200:] + sc.stderr[-200:])
     check('自检: 回填后行数恢复', got_lines == len(conf_lines), f'got={got_lines} want={len(conf_lines)}')
     check('自检: 打印 setting.conf 行数', f'setting.conf: {len(conf_lines)} 行' in sc.stdout, sc.stdout[-200:])
+    check('自检: 坏配置留证 setting.conf.broken',
+          (tmpmod / 'setting.conf.broken').is_file()
+          and (tmpmod / 'setting.conf.broken').read_text(encoding='utf-8').strip() == 'SMARTDNS_DUALSTACK=true',
+          str(tmpmod / 'setting.conf.broken'))
     shutil.rmtree(bak, ignore_errors=True)
     shutil.rmtree(tmpmod, ignore_errors=True)
 

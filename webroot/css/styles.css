@@ -368,3 +368,19 @@ body {
     color: #ff9f43;
     font-weight: 600;
 }
+
+.sub-tip {
+    display: none;
+    color: #ff9f43;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.sub-tip.show {
+    display: block;
+}
+
+.clickable {
+    cursor: pointer;
+    text-decoration: underline dotted;
+}

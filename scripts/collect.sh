@@ -152,6 +152,25 @@ do_collect(){
         echo "Android: $(getprop ro.build.version.release 2>/dev/null) (SDK $(getprop ro.build.version.sdk 2>/dev/null))"
         echo "MIUI: $(getprop ro.miui.ui.version.name 2>/dev/null)"
         echo "内核: $(uname -a 2>/dev/null)"
+        collect_down=""
+        for collect_svc in smartdns AdGuardHome mihomo; do
+            case "${collect_svc}" in
+                smartdns) collect_key="SMARTDNS_ENABLE" ;;
+                AdGuardHome) collect_key="AGH_ENABLE" ;;
+                mihomo) collect_key="MIHOMO_ENABLE" ;;
+            esac
+            [ "$(grep -m1 "^${collect_key}=" "${MODULE_PATH}/setting.conf" 2>/dev/null | cut -d= -f2-)" = "false" ] && continue
+            if [ -z "$(pidof "${collect_svc}" 2>/dev/null)" ]; then
+                collect_down="${collect_down} ${collect_svc}"
+            fi
+        done
+        collect_down="$(echo "${collect_down}" | tr -s ' ' | sed 's/^ //')"
+        echo "缺失服务: ${collect_down:-无}"
+        collect_sub="$(grep -m1 '^SUB_URL=' "${MODULE_PATH}/setting.conf" 2>/dev/null | cut -d= -f2-)"
+        case "${collect_sub}" in
+            ''|'()') echo "mihomo 订阅: 未填写(SUB_URL 为空) → mihomo 无法启动" ;;
+            *) echo "mihomo 订阅: 已配置" ;;
+        esac
     } >> "${REPORT}"
 
     section "服务状态与取证标记"

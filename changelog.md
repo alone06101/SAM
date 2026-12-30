@@ -1,3 +1,11 @@
+# 2026.09.07.17
+## 报告头补齐 / 默认兜底 / 订阅指引
+- `scripts/diagnose.sh`: 新增 `down_names_now()`（算已启用且未运行的服务名，`pidof` + 完整路径兜底）；无参全量报告头增 `缺失服务(已启用未运行)` 与 `mihomo 订阅` 两行
+- `scripts/collect.sh`: 报告信息头段增 `缺失服务:` 与 `mihomo 订阅:` 两行（`SAM-report-*.txt` 抬头的 20 行内即可见）
+- `customize.sh`: 安装时先留一份 `setting.conf.default`；自检发现损坏先把坏文件存成 `setting.conf.broken` 再回填；无有效备份时回退包内默认配置并 `ui_print` 写明
+- WebUI 监控页诊断行: 订阅空时显示「订阅: 空(mihomo 无法启动，点这里看填法)」，点击展开 `#diag-sub-tip` 指引（改 `setting.conf` 的 `SUB_URL` 后点服务页「重启服务」）；新增 `.sub-tip` / `.clickable` 样式
+- 回归: `test_diag_view.py` 增报告头/提示块静态断言 + collect 报告头动态断言；`test_manual.py` 增 `.default` / `.broken` 留证断言
+
 # 2026.09.07.16
 ## 安装收尾自检 / WebUI 订阅提示 / 诊断单列缺失服务
 - `customize.sh` 安装收尾新增 `setting.conf` 行数自检：`setting_line_count()` 统计行数，小于 20 行时按 `ls -1dt /data/adb/SAM-backup/*/` 倒序找最新一份 `>=20` 行的备份回填，并 `ui_print` 打印「已从备份回填: <路径> (N 行)」或「无有效备份可回填」；末尾统一打印 `📄 setting.conf: N 行`

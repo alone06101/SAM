@@ -136,6 +136,15 @@ check('diagnose.sh --view 传缺失名与 SUB_URL',
 check('diagnose.sh 结论区分 mihomo 未填订阅', '未填写订阅地址(SUB_URL 为空)' in diag_src and 'd_nosub' in diag_src)
 check('diagnose.sh 报告段单列缺失服务与订阅',
       'kv "缺失服务"' in diag_src and 'kv "mihomo 订阅"' in diag_src)
+check('diagnose.sh 定义 down_names_now', 'down_names_now(){' in diag_src)
+check('diagnose.sh 全量报告写缺失服务与订阅',
+      'kv "缺失服务(已启用未运行)"' in diag_src and 'full_down_names' in diag_src)
+check('collect.sh 报告头写缺失服务与订阅',
+      'echo "缺失服务: ${collect_down:-无}"' in collect_src and 'echo "mihomo 订阅: ' in collect_src)
+check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
+check('main.js 订阅空时点击展开提示',
+      'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
+check('样式含 sub-tip 与 clickable', '.sub-tip {' in css_src and '.clickable {' in css_src)
 check('webui.sh switches 输出 sub_url', 'sub_url=empty' in webui_src and 'sub_url=set' in webui_src)
 check('main.js 诊断行显示订阅状态', '订阅: ' in js_src and 'mihomo 无法启动' in js_src and 'warn-text' in js_src)
 check('样式含 warn-text', '.warn-text {' in css_src)
@@ -285,6 +294,11 @@ try:
     made = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh')],
                           capture_output=True, text=True, timeout=300)
     check('collect 生成报告退出 0', made.returncode == 0, made.stderr[-300:])
+    reports = sorted((pathlib.Path('/data/adb/SAM-debug')).glob('SAM-report-*.txt'),
+                     key=lambda f: f.stat().st_mtime)
+    report_text = reports[-1].read_text(encoding='utf-8') if reports else ''
+    check('collect 报告头含缺失服务行', '缺失服务: ' in report_text, report_text[:300])
+    check('collect 报告头含 mihomo 订阅行', 'mihomo 订阅: ' in report_text, report_text[:300])
     last = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'last'],
                           capture_output=True, text=True, timeout=120)
     kv_last = parse(last.stdout)

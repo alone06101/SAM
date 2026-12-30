@@ -38,6 +38,23 @@ kv(){ printf '%-26s %s\n' "${1}" "${2}"; }
 have(){ command -v "${1}" > /dev/null 2>&1 && echo "yes" || echo "no"; }
 cfg(){ grep -m1 "^${1}=" "${SETTING}" 2>/dev/null | cut -d= -f2-; }
 
+# 当前缺失的已启用服务名(空格分隔, 无则空): 全量报告与 --auto-stop 都能用
+down_names_now(){
+    dn_out=""
+    for dn_svc in smartdns AdGuardHome mihomo; do
+        case "${dn_svc}" in
+            smartdns) dn_key="SMARTDNS_ENABLE" ;;
+            AdGuardHome) dn_key="AGH_ENABLE" ;;
+            mihomo) dn_key="MIHOMO_ENABLE" ;;
+        esac
+        [ "$(cfg "${dn_key}")" = "false" ] && continue
+        [ -n "$(pidof "${dn_svc}" 2>/dev/null)" ] && continue
+        [ -n "$(pgrep -f "${MODULE_PATH}/bin/${dn_svc}" 2>/dev/null | head -n 1)" ] && continue
+        dn_out="${dn_out} ${dn_svc}"
+    done
+    echo "${dn_out}" | tr -s ' ' | sed 's/^ //; s/ $//'
+}
+
 # 自动停止结论(纯函数，供测试抽取；不依赖外部命令)
 # 参数: state services_down watchdog_dead heartbeat_age boot_state
 #       start_fail kill_evidence wifi_stops peer_alive
@@ -498,6 +515,14 @@ else
 fi
 
 kv "module.prop 描述" "$(grep -m1 '^description=' "${MODULE_PATH}/module.prop" 2>/dev/null | cut -d= -f2-)"
+
+# 缺失服务与订阅状态: 全量报告头就能看出哪个已启用服务没跑、mihomo 是否缺订阅
+full_down_names=$(down_names_now)
+kv "缺失服务(已启用未运行)" "${full_down_names:-无}"
+case "$(cfg SUB_URL)" in
+    ''|'()') kv "mihomo 订阅" "未填写(SUB_URL 为空) → mihomo 无法启动" ;;
+    *) kv "mihomo 订阅" "已配置" ;;
+esac
 
 # tmp 可写性：三服务的日志重定向与 AGH 配置临时文件都落在这里
 if [ -d "${TMP_PATH}" ]; then
