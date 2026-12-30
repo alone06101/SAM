@@ -132,7 +132,14 @@ case "$1" in
     # 启动
     start)
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
+        # 跨重启保留清理/描述失败两枚戳: 先挪成点前缀(* 不匹配隐藏文件)，rm 后挪回
+        for sr_f in cleanup.stamp desc-fail.stamp; do
+            [ -f "${TMP_PATH}/${sr_f}" ] && mv "${TMP_PATH}/${sr_f}" "${TMP_PATH}/.keep.${sr_f}" 2> /dev/null
+        done
         rm -rf ${TMP_PATH}/*
+        for sr_f in cleanup.stamp desc-fail.stamp; do
+            [ -f "${TMP_PATH}/.keep.${sr_f}" ] && mv "${TMP_PATH}/.keep.${sr_f}" "${TMP_PATH}/${sr_f}" 2> /dev/null
+        done
         echo running > "${TMP_PATH}/service.state"
         if ! sam_lock_acquire "service" 30; then
             log "e" "服务操作正在进行，跳过 start"

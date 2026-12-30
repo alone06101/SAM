@@ -185,6 +185,13 @@ do_collect(){
         else
             echo "上次清理: 无"
         fi
+        df_at=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
+        case "${df_at}" in ''|*[!0-9]*) df_at="" ;; esac
+        if [ -n "${df_at}" ]; then
+            echo "描述刷新失败: ${df_at}"
+        else
+            echo "描述刷新失败: 无"
+        fi
         if [ -f "${TMP_PATH}/install.warn" ]; then
             iw_line=$(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)
             iw_at=$(echo "${iw_line}" | awk '{print $2" "$3}')

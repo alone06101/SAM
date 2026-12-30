@@ -486,6 +486,17 @@ async function updateDiagView(watchSec, fromCache) {
         " · 未启用 " + (map.services_disabled || "0") + abnormalText;
     const cleanBox = document.getElementById("diag-cleanup");
     const cleanDetail = document.getElementById("diag-cleanup-detail");
+    const cleanNames = document.getElementById("diag-cleanup-names");
+    const cleanCopy = document.getElementById("diag-cleanup-copy");
+    // 距今秒数 → 中文相对时间；无值返回空串
+    const relText = (sec) => {
+        const sNum = parseInt(sec, 10);
+        if (!isFinite(sNum) || sNum < 0) return "";
+        if (sNum < 60) return "刚刚";
+        if (sNum < 3600) return Math.floor(sNum / 60) + " 分钟前";
+        if (sNum < 86400) return Math.floor(sNum / 3600) + " 小时前";
+        return Math.floor(sNum / 86400) + " 天前";
+    };
     if (cleanBox) {
         const cAt = map.cleanup_at;
         if (cAt && cAt !== "none" && cAt !== "") {
@@ -493,18 +504,30 @@ async function updateDiagView(watchSec, fromCache) {
             const pad2 = (n) => String(n).padStart(2, "0");
             const cLabel = pad2(cTime.getMonth() + 1) + "-" + pad2(cTime.getDate()) + " " +
                 pad2(cTime.getHours()) + ":" + pad2(cTime.getMinutes());
-            cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel + " ▸";
+            const cRel = relText(map.cleanup_age);
+            cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel +
+                (cRel ? "（距今 " + cRel + "）" : "") + " ▸";
             cleanBox.classList.add("clickable");
             cleanBox.onclick = () => { if (cleanDetail) cleanDetail.classList.toggle("show"); };
-            if (cleanDetail) {
-                const cNames = (map.cleanup_names && map.cleanup_names !== "none")
-                    ? map.cleanup_names.split(",").join(" / ") : "-";
-                cleanDetail.textContent = "最近清理: " + cNames + " · 原文: " + (map.cleanup_raw || "-");
+            if (cleanNames) {
+                const cFull = (map.cleanup_full && map.cleanup_full !== "none") ? map.cleanup_full : map.cleanup_names;
+                const cNames = (cFull && cFull !== "none") ? cFull.split(",").join(" / ") : "-";
+                cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames +
+                    " · 原文: " + (map.cleanup_raw || "-");
+            }
+            if (cleanCopy) {
+                cleanCopy.onclick = async (ev) => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    const copied = await copyPlainText(map.cleanup_raw || "");
+                    showToast(copied ? "清理原文已复制" : "复制未成功，按原文手抄");
+                };
             }
         } else {
             cleanBox.textContent = "上次清理: 无";
             cleanBox.classList.remove("clickable");
             cleanBox.onclick = null;
+            if (cleanDetail) cleanDetail.classList.remove("show");
+            if (cleanNames) cleanNames.textContent = "-";
         }
     }
     const dfBox = document.getElementById("diag-descfail");
@@ -513,7 +536,10 @@ async function updateDiagView(watchSec, fromCache) {
         if (dAt && dAt !== "none" && dAt !== "") {
             const dTime = new Date(parseInt(dAt, 10) * 1000);
             const pad3 = (n) => String(n).padStart(2, "0");
-            dfBox.textContent = "描述刷新失败: 最近 " + pad3(dTime.getMonth() + 1) + "-" + pad3(dTime.getDate()) + " " + pad3(dTime.getHours()) + ":" + pad3(dTime.getMinutes()) + "（每 12 轮重试，失败日志 1 小时节流）";
+            const dRel = relText(map.desc_fail_age);
+            dfBox.textContent = "描述刷新失败: 最近 " + pad3(dTime.getMonth() + 1) + "-" + pad3(dTime.getDate()) + " " +
+                pad3(dTime.getHours()) + ":" + pad3(dTime.getMinutes()) +
+                (dRel ? "（距今 " + dRel + "）" : "") + " · 每 12 轮重试，失败日志 1 小时节流";
         } else {
             dfBox.textContent = "";
         }

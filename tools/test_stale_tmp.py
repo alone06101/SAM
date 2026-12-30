@@ -42,6 +42,10 @@ wd_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
 check('watchdog.sh 定义 cleanup_stale_tmp 并每轮调用',
       'cleanup_stale_tmp(){' in wd_src and '    cleanup_stale_tmp' in wd_src)
 check('覆盖七个文件', 'for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do' in wd_src)
+check('名单截断: 超 6 项写 (+N) 并另存 cleanup_full',
+      'cs_full="${cs_names}"' in wd_src and 'if [ ${cs_n} -gt 6 ]; then' in wd_src
+      and 'cs_names="${cs_short}(+$((cs_n - 6)))"' in wd_src
+      and 'cleanup_full=%s' in wd_src and 'awk -F,' in wd_src)
 check('清理后写 cleanup_names', 'cs_names="${cs_names},${cs_f}"' in wd_src
       and 'cleanup_names=%s' in wd_src)
 check('30 天与 7 天阈值', '2592000' in wd_src and '604800' in wd_src
@@ -155,6 +159,25 @@ try:
     check('E 过期 cleanup.stamp 计入清理日志',
           '守护: 清理过期 cleanup.stamp(超过 30 天)' in out
           and '守护: 清理 1 个过期 tmp 文件' in out, out[-300:])
+
+    # 场景 F: 7 项全过期 → cleanup_names 截到 6 项带 (+1)，cleanup_full 存完整 7 项
+    mk('install.warn', 40, 'conf-restored 2026-11-01 00:00:00 origin_lines=1 lines=129 source=default\n')
+    mk('service.abnormal', 40, 'desc-watchdog-missing 2026-11-01 00:00:00 down=[mihomo]\n')
+    mk('diag.view', 40, 'state=running\n')
+    mk('desc-fail.stamp', 40, '1790000000\n')
+    mk('backup.stamp', 8, '1790000000\n')
+    mk('backup.retry.stamp', 8, '1790000000\n')
+    mk('cleanup.stamp', 40, 'cleanup_at=1790000000 cleanup_count=9 cleanup_names=old\n')
+    res, out = run()
+    cs_text = (SANDBOX / 'tmp' / 'cleanup.stamp').read_text(encoding='utf-8')
+    check('F 汇总 7 个', '守护: 清理 7 个过期 tmp 文件' in out, out[-200:])
+    check('F cleanup_names 截为 6 项 + (+1)',
+          'cleanup_names=install.warn,service.abnormal,diag.view,cleanup.stamp,desc-fail.stamp,backup.stamp(+1)' in cs_text,
+          cs_text.strip())
+    check('F cleanup_full 保留完整 7 项',
+          'cleanup_full=install.warn,service.abnormal,diag.view,cleanup.stamp,desc-fail.stamp,backup.stamp,backup.retry.stamp' in cs_text,
+          cs_text.strip())
+    check('F cleanup_count=7', 'cleanup_count=7' in cs_text, cs_text.strip())
 except Exception as exc:  # noqa: BLE001
     check('动态段无异常', False, repr(exc))
 

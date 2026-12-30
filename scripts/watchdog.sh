@@ -120,7 +120,13 @@ cleanup_stale_tmp(){
     done
     if [ ${cs_n} -gt 0 ]; then
         log "i" "守护: 清理 ${cs_n} 个过期 tmp 文件"
-        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
+        # 名单超 6 项时截断显示(尾缀 (+N))，完整名单另存 cleanup_full，避免长行挤爆监控卡
+        cs_full="${cs_names}"
+        if [ ${cs_n} -gt 6 ]; then
+            cs_short=$(printf '%s' "${cs_full}" | awk -F, '{s=""; for(i=1;i<=6 && i<=NF;i++){s=(s=="")?$i:(s","$i)}; print s}')
+            cs_names="${cs_short}(+$((cs_n - 6)))"
+        fi
+        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s cleanup_full=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" "${cs_full}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
     fi
 }
 

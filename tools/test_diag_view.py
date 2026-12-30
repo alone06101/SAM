@@ -34,7 +34,7 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
-        'desc_fail_at', 'view_at')
+        'cleanup_full', 'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -117,6 +117,7 @@ check('main.js 定义 updateCollectLast', 'function updateCollectLast(' in js_sr
 check('main.js 调 collect last', 'webui.sh collect last' in js_src)
 check('main.js 初始化调用 updateCollectLast', 'updateCollectLast();' in js_src)
 collect_src = (REPO / 'scripts' / 'collect.sh').read_text(encoding='utf-8')
+service_src = (REPO / 'scripts' / 'service.sh').read_text(encoding='utf-8')
 check('collect.sh 有 last_report', 'last_report(){' in collect_src)
 check('collect.sh 有 last 分支', '    last)' in collect_src)
 check('collect.sh last 输出 name/size/mtime',
@@ -218,6 +219,29 @@ check('diagnose.sh --view 输出 cleanup_names/raw 与 desc_fail_at',
       'cleanup_names=${v_cleanup_names}' in diag_src and 'cleanup_raw=${v_cleanup_raw}' in diag_src
       and 'desc_fail_at=${v_desc_fail}' in diag_src and 'desc-fail.stamp' in diag_src
       and 'v_desc_fail="none"' in diag_src)
+check('diagnose.sh --view 输出 cleanup_full/cleanup_age/desc_fail_age',
+      'cleanup_full=${v_cleanup_full}' in diag_src and 'cleanup_age=${v_cleanup_age}' in diag_src
+      and 'desc_fail_age=${v_desc_fail_age}' in diag_src
+      and 'v_cleanup_age="none"' in diag_src and 'v_desc_fail_age="none"' in diag_src
+      and 'cleanup_full=\\([^ ]*\\)' in diag_src
+      and 'v_cleanup_full="${v_cleanup_names}"' in diag_src)
+check('watchdog.sh 名单超 6 项截断并写 cleanup_full',
+      'if [ ${cs_n} -gt 6 ]; then' in watchdog_src and '(+$((cs_n - 6)))' in watchdog_src
+      and 'cleanup_full=%s' in watchdog_src)
+check('service.sh start 保留 cleanup.stamp 与 desc-fail.stamp',
+      'for sr_f in cleanup.stamp desc-fail.stamp; do' in service_src
+      and '.keep.${sr_f}' in service_src
+      and 'rm -rf ${TMP_PATH}/*' in service_src)
+check('两个报告头都有描述刷新失败行',
+      'kv "描述刷新失败"' in diag_src and 'echo "描述刷新失败: ${df_at}"' in collect_src
+      and 'echo "描述刷新失败: 无"' in collect_src and 'desc-fail.stamp' in collect_src)
+check('监控页有清理明细子节点与复制按钮',
+      'id="diag-cleanup-names"' in html_src and 'id="diag-cleanup-copy"' in html_src
+      and '复制清理原文' in html_src)
+check('main.js 相对时间与完整名单明细',
+      'relText' in js_src and '距今 ' in js_src and ' 分钟前' in js_src and ' 天前' in js_src
+      and 'cleanup_full' in js_src and 'diag-cleanup-names' in js_src
+      and 'diag-cleanup-copy' in js_src and '项): ' in js_src)
 check('diagnose.sh 全量报告头与 collect.sh 报告头有上次清理',
       'kv "上次清理"' in diag_src
       and 'echo "上次清理: ${cl_at} / ${cl_n:-0} 个"' in collect_src
@@ -338,6 +362,19 @@ try:
           kv_cl.get('cleanup_names') == 'diag.view,backup.stamp'
           and 'cleanup_names=diag.view,backup.stamp' in (kv_cl.get('cleanup_raw') or ''),
           res_cl.stdout[-300:])
+    check('--view cleanup_full 缺省回落 cleanup_names',
+          kv_cl.get('cleanup_full') == 'diag.view,backup.stamp', res_cl.stdout[-300:])
+    check('--view cleanup_age 是数字秒', (kv_cl.get('cleanup_age') or '').isdigit()
+          and int(kv_cl.get('cleanup_age') or 0) > 0, res_cl.stdout[-300:])
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=7 cleanup_names=a,b,c,d,e,f(+1) '
+                       'cleanup_full=a,b,c,d,e,f,g\n', encoding='utf-8')
+    res_clf = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                             capture_output=True, text=True, timeout=120)
+    kv_clf = parse(res_clf.stdout)
+    check('--view cleanup_full 独立取值且 cleanup_names 保留 (+1)',
+          kv_clf.get('cleanup_full') == 'a,b,c,d,e,f,g'
+          and kv_clf.get('cleanup_names') == 'a,b,c,d,e,f(+1)', res_clf.stdout[-300:])
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=3 cleanup_names=diag.view,backup.stamp\n', encoding='utf-8')
     df_file = SANDBOX / 'tmp' / 'desc-fail.stamp'
     df_file.write_text('1790000123\n', encoding='utf-8')
     res_df = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
@@ -345,12 +382,16 @@ try:
     kv_df = parse(res_df.stdout)
     check('--view 读 desc-fail.stamp 输出 desc_fail_at=1790000123',
           kv_df.get('desc_fail_at') == '1790000123', res_df.stdout[-300:])
+    check('--view desc_fail_age 是数字秒', (kv_df.get('desc_fail_age') or '').isdigit()
+          and int(kv_df.get('desc_fail_age') or 0) > 0, res_df.stdout[-300:])
     df_file.write_text('not-a-number\n', encoding='utf-8')
     res_df2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                              capture_output=True, text=True, timeout=120)
     kv_df2 = parse(res_df2.stdout)
     check('desc-fail.stamp 非数字回落 desc_fail_at=none',
           kv_df2.get('desc_fail_at') == 'none', res_df2.stdout[-300:])
+    check('desc-fail.stamp 非数字回落 desc_fail_age=none',
+          kv_df2.get('desc_fail_age') == 'none', res_df2.stdout[-300:])
     df_file.unlink()
     cl_file.unlink()
     res_cl2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
@@ -359,6 +400,11 @@ try:
     check('无 cleanup.stamp 回落 cleanup_at=none cleanup_count=0',
           kv_cl2.get('cleanup_at') == 'none' and kv_cl2.get('cleanup_count') == '0',
           res_cl2.stdout[-300:])
+    check('无 cleanup.stamp 回落 cleanup_full=none cleanup_age=none',
+          kv_cl2.get('cleanup_full') == 'none' and kv_cl2.get('cleanup_age') == 'none',
+          res_cl2.stdout[-300:])
+    check('无 desc-fail.stamp 回落 desc_fail_age=none',
+          kv_cl2.get('desc_fail_age') == 'none', res_cl2.stdout[-300:])
     check('--view services_down_names 有值', bool(kv.get('services_down_names')), res.stdout[-300:])
     check('--view mihomo_sub 是 set/empty', kv.get('mihomo_sub') in ('set', 'empty'), res.stdout[-300:])
     check('--view services_down 与缺失名一致',

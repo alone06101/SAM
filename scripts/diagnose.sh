@@ -441,23 +441,37 @@ diag_view(){
     v_cleanup_at="none"
     v_cleanup_count="0"
     v_cleanup_names="none"
+    v_cleanup_full="none"
     v_cleanup_raw="none"
+    v_cleanup_age="none"
     v_desc_fail="none"
+    v_desc_fail_age="none"
     if [ -f "${TMP_PATH}/cleanup.stamp" ]; then
         v_cleanup_at=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_count=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_names=$(sed -n 's/.*cleanup_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_raw=$(head -n 1 "${TMP_PATH}/cleanup.stamp" 2> /dev/null)
+        v_cleanup_full=$(sed -n 's/.*cleanup_full=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
         [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
         [ -z "${v_cleanup_raw}" ] && v_cleanup_raw="none"
+        case "${v_cleanup_full}" in ''|none) v_cleanup_full="${v_cleanup_names}" ;; esac
     fi
     if [ -f "${TMP_PATH}/desc-fail.stamp" ]; then
         v_desc_fail=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
         case "${v_desc_fail}" in ''|*[!0-9]*) v_desc_fail="none" ;; esac
     fi
     v_view_at=$(date +%s)
+    # 距今秒数: cleanup_age / desc_fail_age，无戳或非数字回落 none，时钟回跳钳到 0
+    case "${v_cleanup_at}" in
+        ''|none|*[!0-9]*) v_cleanup_age="none" ;;
+        *) v_cleanup_age=$((v_view_at - v_cleanup_at)); [ ${v_cleanup_age} -lt 0 ] && v_cleanup_age=0 ;;
+    esac
+    case "${v_desc_fail}" in
+        ''|none|*[!0-9]*) v_desc_fail_age="none" ;;
+        *) v_desc_fail_age=$((v_view_at - v_desc_fail)); [ ${v_desc_fail_age} -lt 0 ] && v_desc_fail_age=0 ;;
+    esac
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
 services_down_names=${v_names}
@@ -478,7 +492,10 @@ cleanup_at=${v_cleanup_at}
 cleanup_count=${v_cleanup_count}
 cleanup_names=${v_cleanup_names}
 cleanup_raw=${v_cleanup_raw}
+cleanup_full=${v_cleanup_full}
+cleanup_age=${v_cleanup_age}
 desc_fail_at=${v_desc_fail}
+desc_fail_age=${v_desc_fail_age}
 view_at=${v_view_at}"
     echo "${v_view_out}"
     # 落盘缓存(tmp/diag.view): WebUI 监控页进页面时先显示上次结论，再后台实时刷新
@@ -526,6 +543,13 @@ if [ -n "${cl_at_all}" ]; then
     kv "上次清理" "${cl_at_all} / ${cl_n_all:-0} 个"
 else
     kv "上次清理" "无"
+fi
+df_at_all=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
+case "${df_at_all}" in ''|*[!0-9]*) df_at_all="" ;; esac
+if [ -n "${df_at_all}" ]; then
+    kv "描述刷新失败" "${df_at_all}"
+else
+    kv "描述刷新失败" "无"
 fi
 
 # ── 1. 模块目录与运行环境 ────────────────────────────────

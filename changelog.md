@@ -1,3 +1,12 @@
+# 2026.09.07.27
+## tmp 两戳跨重启保留 / 名单截断+cleanup_full / 监控卡相对时间+复制清理原文 / 报告头描述刷新失败行
+- `scripts/service.sh` start 分支：先 `mv` `cleanup.stamp`/`desc-fail.stamp` 成 `.keep.<名>`（`*` 不匹配隐藏文件），`rm -rf ${TMP_PATH}/*` 后再 `mv` 回来 → 上次清理与描述刷新失败记录跨重启存活
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：清理名单超 6 项时 `cleanup_names` 截断为 `前6项(+N)`，完整名单另写 `cleanup_full=`（戳行变 `cleanup_at= cleanup_count= cleanup_names= cleanup_full=`）
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_full`（无该键回落 `cleanup_names`）、`cleanup_age`、`desc_fail_age`（秒数；无戳/非数字回落 none，时钟回跳钳 0），`--view` 键 22→25；全量报告头新增 `kv "描述刷新失败"`（无则「无」）；`scripts/collect.sh` 报告头新增 `描述刷新失败: <at>` 或 `描述刷新失败: 无`
+- `webroot/index.html`：`#diag-cleanup-detail` 内嵌 `#diag-cleanup-names` 文本节点 + `#diag-cleanup-copy`「复制清理原文」按钮；`main.js` 监控卡「上次清理」加「（距今 X）」（刚刚/分钟前/小时前/天前），明细改 `最近清理(N 项)` 用 `cleanup_full`，`#diag-descfail` 加「（距今 X）」
+- CI `.github/workflows/check.yml`：19 套 → 20 套，新增 `20/20 tmp 保留回归`
+- 回归: `test_diag_view.py` `KEYS` 22→25，增 cleanup_full 回落/独立取值、cleanup_age 与 desc_fail_age 数字/none、service.sh 保留段、WebUI 新节点与相对时间断言；`test_stale_tmp.py` 增场景 F（7 项过期 → names 截 6 项带 `(+1)`、cleanup_full 全 7 项、cleanup_count=7）；新增 `tools/test_tmp_persist.py`（抽 service.sh 保留段沙盒实跑：两戳保留、install.warn/diag.view 被清、无 `.keep.*` 残留、service.state=running）
+
 # 2026.09.07.26
 ## 清理清单加 cleanup.stamp/desc-fail.stamp / 报告头上次清理 / 监控卡可点展开明细+描述刷新失败告警
 - `scripts/watchdog.sh` `cleanup_stale_tmp()`：清理清单扩到 7 个文件（新增 `cleanup.stamp`、`desc-fail.stamp`，30 天阈值）；累计清理文件名 `cs_names`（逗号分隔），`tmp/cleanup.stamp` 改 `cleanup_at=<epoch> cleanup_count=<n> cleanup_names=<a,b,c>`
