@@ -22,7 +22,7 @@ SAM 是 SmartDNS、AdGuardHome 和 Mihomo 三合一的 Magisk 模块。每一个
 
 ## 📢注意
 - 禁止和其它同类型模块使用
-- 模块所有服务的账号和密码都是 `root`
+- 模块所有服务默认密码 `root`（账号同为 `root`）
 - 禁止该文件随意修改
   - /data/adb/modules/SAM/etc/mihomo/base.yaml
 
