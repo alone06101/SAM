@@ -1,3 +1,10 @@
+# 2026.09.07.6
+## 新增能力
+- 诊断结论缓存: `diagnose.sh --view` 输出后把同一份 key=value 落盘到 `tmp/diag.view`，并多输出一行 `view_at=<epoch>`
+- `webui.sh diagcached` 只读缓存分支: 缓存存在则原样返回，缺失时回 `state=unknown` + `conclusion=暂无缓存结论`
+- 监控页诊断卡秒开: 进页面先 `webui.sh diagcached` 显示上次结论（前缀 `[缓存 Ns]`），随后后台再跑一次实时 `diagview` 覆盖
+- `tools/test_diag_view.py` 扩展: 断言缓存落盘 `tmp/diag.view`、`view_at`、`diagcached` 返回与 `--view` 结论一致、main.js 先缓存后实时
+
 # 2026.09.07.5
 ## 新增能力
 - 监控页诊断卡补「取证」按钮: 一键跑 `collect.sh share`，生成报告并把副本导到 `/sdcard/Download`，导出路径直接显示在卡片上

@@ -10,6 +10,7 @@
   6. 动态: diagnose.sh --view 3 走 watch 分支，watch_sec=3 且 v6_delta 为数字
   7. 动态: 关闭 MIHOMO_ENABLE 后该服务算 services_disabled 而非 services_down
   8. 动态: desc.sh 在 module.prop 写入 🩺守护 状态段
+  9. 动态: --view 落盘 tmp/diag.view，webui.sh diagcached 返回同份缓存
 """
 import pathlib
 import re
@@ -23,7 +24,7 @@ fails = []
 
 KEYS = ('state', 'services_down', 'services_disabled', 'watchdog_dead', 'heartbeat_age',
         'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
-        'v6_delta', 'watch_sec', 'conclusion')
+        'v6_delta', 'watch_sec', 'conclusion', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -66,11 +67,14 @@ js_src = (REPO / 'webroot' / 'js' / 'main.js').read_text(encoding='utf-8')
 check('diagnose.sh 解析 --view', 'VIEW_MODE=1' in diag_src)
 check('diagnose.sh 定义 diag_view', 'diag_view(){' in diag_src)
 for key in KEYS:
-    check(f'diagnose.sh 输出键 {key}', f'echo "{key}=' in diag_src)
+    check(f'diagnose.sh 输出键 {key}', f'{key}=' in diag_src)
 check('diagnose.sh view 分支在门禁之后', diag_src.find('VIEW_MODE}" -eq 1') > diag_src.find('"$(id -u)" != "0"'))
 check('webui.sh 有 diagview 分支', 'diagview)' in webui_src)
 check('webui.sh diagview 转发 --view', 'diagnose.sh" --view' in webui_src)
 check('webui.sh 用法含 diagview', 'diagview(监控页诊断结论)' in webui_src)
+check('webui.sh 有 diagcached 分支', 'diagcached)' in webui_src)
+check('webui.sh diagcached 读 tmp/diag.view', '${TMP_PATH}/diag.view' in webui_src)
+check('diagnose.sh 落盘 tmp/diag.view 缓存', '> "${TMP_PATH}/diag.view"' in diag_src)
 check('监控页有 switch-state', 'id="switch-state"' in html_src)
 check('监控页有 diag-conclusion', 'id="diag-conclusion"' in html_src)
 check('监控页有 diag-v6', 'id="diag-v6"' in html_src)
@@ -79,6 +83,9 @@ check('监控页有采样按钮', 'id="diag-watch-action"' in html_src)
 check('main.js 定义 updateDiagView', 'function updateDiagView(' in js_src)
 check('main.js 调用 webui.sh diagview', 'webui.sh diagview' in js_src)
 check('main.js 初始化调用 updateDiagView', 'updateDiagView();' in js_src)
+check('main.js 先读缓存再实时刷新', 'updateDiagView(null, true)' in js_src)
+check('main.js 走 webui.sh diagcached', 'webui.sh diagcached' in js_src)
+check('main.js 缓存显示年龄', '[缓存 ' in js_src)
 check('main.js 初始化调用 updateSwitchState', 'updateSwitchState();' in js_src)
 check('main.js 采样按钮传 15 秒', 'updateDiagView(15)' in js_src)
 check('监控页有取证按钮', 'id="diag-collect-action"' in html_src)
@@ -107,6 +114,20 @@ try:
     check('--view state 有值', bool(kv.get('state')), res.stdout[-300:])
     check('--view v6_block 是数字', (kv.get('v6_block') or '').isdigit(), res.stdout[-300:])
     check('--view watch_sec 默认 0', kv.get('watch_sec') == '0', res.stdout[-300:])
+    check('--view 输出 view_at', (kv.get('view_at') or '').isdigit(), res.stdout[-300:])
+    cache = SANDBOX / 'tmp' / 'diag.view'
+    check('--view 落盘缓存 tmp/diag.view', cache.is_file(), str(cache))
+    if cache.is_file():
+        cache_text = cache.read_text(encoding='utf-8')
+        check('缓存含 conclusion', 'conclusion=' in cache_text)
+        check('缓存含 view_at', 'view_at=' in cache_text)
+    cached = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'diagcached'],
+                            capture_output=True, text=True, timeout=120)
+    check('diagcached 退出 0', cached.returncode == 0, cached.stderr[-300:])
+    check('diagcached 返回缓存键集', 'conclusion=' in cached.stdout and 'view_at=' in cached.stdout,
+          cached.stdout[-300:])
+    check('diagcached 与 --view 结论一致',
+          parse(cached.stdout).get('conclusion') == kv.get('conclusion'), cached.stdout[-300:])
 
     res2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view', '3'],
                           capture_output=True, text=True, timeout=180)

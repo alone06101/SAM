@@ -272,8 +272,8 @@ async function monitorControls(text) {
             copyDiagConclusion();
         });
     }
-    updateDiagView();
-    updateSwitchState();
+    updateDiagView(null, true);   // 先用 tmp/diag.view 缓存秒开
+    updateDiagView();             // 再实时刷新一次
     
 })().catch((err) => 'null')
 
@@ -305,19 +305,23 @@ async function updateSwitchState() {
         " · IPv6DNS: " + (map.block_ipv6_dns || "-");
 }
 
-// 监控页诊断结论: 读取 diagnose.sh --view 的 key=value 输出
-async function updateDiagView(watchSec) {
+// 监控页诊断结论: fromCache=true 时只读 tmp/diag.view 缓存(webui.sh diagcached)，否则实时跑 --view
+async function updateDiagView(watchSec, fromCache) {
     const cbox = document.getElementById("diag-conclusion");
     const v6box = document.getElementById("diag-v6");
     if (!cbox && !v6box) return;
     const suffix = watchSec ? (" " + watchSec) : "";
-    const out = await exec(`su -c "${scripts_path}/webui.sh diagview${suffix}"`);
+    const cmd = fromCache ? "webui.sh diagcached" : ("webui.sh diagview" + suffix);
+    const out = await exec(`su -c "${scripts_path}/${cmd}"`);
     const map = {};
     (out.stdout || "").split("\n").forEach(line => {
         const sep = line.indexOf("=");
         if (sep > 0) map[line.slice(0, sep).trim()] = line.slice(sep + 1).trim();
     });
-    if (cbox) cbox.textContent = map.conclusion || "未读取到结论";
+    const ageText = fromCache && map.view_at
+        ? ("[缓存 " + Math.max(0, Math.floor(Date.now() / 1000) - parseInt(map.view_at, 10)) + "s] ")
+        : "";
+    if (cbox) cbox.textContent = ageText + (map.conclusion || "未读取到结论");
     if (v6box) v6box.textContent = "IPv6 DNS 阻断: 累计 " + (map.v6_block || "0") +
         " · 增量 " + (map.v6_delta || "0") + " (" + (map.watch_sec || "0") + "s)" +
         " · 心跳 " + (map.heartbeat_age || "-") + "s" +

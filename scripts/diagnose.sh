@@ -269,8 +269,9 @@ analyze_auto_stop(){
 }
 
 # 轻量结论视图(供 WebUI 监控页消费，不打印全量报告)
-# 输出 key=value 每行一项: state/services_down/watchdog_dead/heartbeat_age/
-#   boot_state/start_fail/wifi_stops/peer_alive/v6_block/v6_delta/watch_sec/conclusion
+# 输出 key=value 每行一项: state/services_down/services_disabled/watchdog_dead/heartbeat_age/
+#   boot_state/start_fail/wifi_stops/peer_alive/v6_block/v6_delta/watch_sec/conclusion/view_at
+# 同时把同一份内容落盘到 tmp/diag.view 作为缓存(供 WebUI 先展示上次结论)
 diag_view(){
     v_state=$(cat "${TMP_PATH}/service.state" 2>/dev/null)
     v_heartbeat=$(cat "${TMP_PATH}/watchdog.heartbeat" 2>/dev/null)
@@ -357,19 +358,26 @@ diag_view(){
         v_delta=$(( v_after - v_v6 ))
     fi
 
-    echo "state=${v_state:-unknown}"
-    echo "services_down=${v_down}"
-    echo "services_disabled=${v_disabled}"
-    echo "watchdog_dead=${v_watchdog_dead}"
-    echo "heartbeat_age=${v_age}"
-    echo "boot_state=${v_boot}"
-    echo "start_fail=${v_start_fail}"
-    echo "wifi_stops=${v_wifi_stops}"
-    echo "peer_alive=${v_peer}"
-    echo "v6_block=${v_v6}"
-    echo "v6_delta=${v_delta}"
-    echo "watch_sec=${VIEW_WATCH_SEC}"
-    echo "conclusion=${v_conclusion}"
+    v_view_at=$(date +%s)
+    v_view_out="state=${v_state:-unknown}
+services_down=${v_down}
+services_disabled=${v_disabled}
+watchdog_dead=${v_watchdog_dead}
+heartbeat_age=${v_age}
+boot_state=${v_boot}
+start_fail=${v_start_fail}
+wifi_stops=${v_wifi_stops}
+peer_alive=${v_peer}
+v6_block=${v_v6}
+v6_delta=${v_delta}
+watch_sec=${VIEW_WATCH_SEC}
+conclusion=${v_conclusion}
+view_at=${v_view_at}"
+    echo "${v_view_out}"
+    # 落盘缓存(tmp/diag.view): WebUI 监控页进页面时先显示上次结论，再后台实时刷新
+    if [ -d "${TMP_PATH}" ]; then
+        echo "${v_view_out}" > "${TMP_PATH}/diag.view" 2>/dev/null || true
+    fi
 }
 
 # ── 0. 运行身份门禁 ─────────────────────────────────────
