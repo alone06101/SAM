@@ -151,6 +151,12 @@ try:
     check('customize.sh modify_setting 行号缺失即返回',
           "''|*[!0-9]*) return 0" in func, func[-200:])
     check('customize.sh modify_setting 用 awk 整行替换', "NR==ln {print val; next}" in func)
+    check('customize.sh 收尾自检 setting.conf 行数',
+          'setting_line_count' in customize_src and '"${conf_lines}" -lt 20' in customize_src)
+    check('customize.sh 自检从备份回填', '已从备份回填' in customize_src and '/data/adb/SAM-backup/' in customize_src)
+    check('customize.sh 自检打印行数', 'setting.conf: ${conf_lines} 行' in customize_src)
+    check('customize.sh 自检在安装完成之前',
+          customize_src.index('setting_line_count') < customize_src.index('安装完成'))
     conf_lines = (REPO / 'setting.conf').read_text(encoding='utf-8').splitlines()
     keys = [l.split('=', 1)[0] for l in conf_lines
             if l and not l.startswith('#') and '=' in l and l.split('=', 1)[0].isupper()]
@@ -166,6 +172,29 @@ try:
           mr.stdout.splitlines()[:1] == want_lines, f'got={mr.stdout.splitlines()[:1]} want={want_lines} {mr.stderr[-200:]}')
     check('customize.sh modify_setting 保留 HOST_METHOD 与 SUB_URL',
           'HOST_METHOD=dns' in mr.stdout and 'SUB_URL=()' in mr.stdout, mr.stdout[-300:])
+
+    # customize.sh 收尾自检动态: 1 行 setting.conf + 一个有效备份 → 回填成整份配置
+    sc_start = customize_src.index('setting_line_count(){')
+    sc_end = customize_src.index('setting.conf: ${conf_lines} 行"') + len('setting.conf: ${conf_lines} 行"')
+    selfcheck = customize_src[sc_start:sc_end]
+    tmpmod = pathlib.Path('/tmp/sam_selfcheck_mod')
+    if tmpmod.exists():
+        shutil.rmtree(tmpmod)
+    tmpmod.mkdir(parents=True)
+    (tmpmod / 'setting.conf').write_text('SMARTDNS_DUALSTACK=true\n', encoding='utf-8')
+    bak = pathlib.Path('/data/adb/SAM-backup/29991231-000000.1')
+    bak.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO / 'setting.conf', bak / 'setting.conf')
+    drv2 = pathlib.Path('/tmp/sam_selfcheck_driver.sh')
+    drv2.write_text('MODPATH="' + str(tmpmod) + '"\nui_print(){ echo "$@"; }\n' + selfcheck + '\n',
+                    encoding='utf-8')
+    sc = subprocess.run([shell(), str(drv2)], capture_output=True, text=True, timeout=60)
+    got_lines = len((tmpmod / 'setting.conf').read_text(encoding='utf-8').splitlines())
+    check('自检: 行数异常时从备份回填', '已从备份回填' in sc.stdout, sc.stdout[-200:] + sc.stderr[-200:])
+    check('自检: 回填后行数恢复', got_lines == len(conf_lines), f'got={got_lines} want={len(conf_lines)}')
+    check('自检: 打印 setting.conf 行数', f'setting.conf: {len(conf_lines)} 行' in sc.stdout, sc.stdout[-200:])
+    shutil.rmtree(bak, ignore_errors=True)
+    shutil.rmtree(tmpmod, ignore_errors=True)
 
 finally:
     if SANDBOX.exists():

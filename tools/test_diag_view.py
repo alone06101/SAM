@@ -30,9 +30,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SANDBOX = pathlib.Path('/data/adb/modules/SAM')
 fails = []
 
-KEYS = ('state', 'services_down', 'services_disabled', 'watchdog_dead', 'heartbeat_age',
-        'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
-        'v6_delta', 'watch_sec', 'conclusion', 'abnormal', 'view_at')
+KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'watchdog_dead',
+        'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
+        'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -134,6 +134,11 @@ check('diagnose.sh 记录缺失服务名', 'v_down_names="${v_down_names} ${v_se
 check('diagnose.sh --view 传缺失名与 SUB_URL',
       '"${v_down_names}" "$(cfg SUB_URL)"' in diag_src)
 check('diagnose.sh 结论区分 mihomo 未填订阅', '未填写订阅地址(SUB_URL 为空)' in diag_src and 'd_nosub' in diag_src)
+check('diagnose.sh 报告段单列缺失服务与订阅',
+      'kv "缺失服务"' in diag_src and 'kv "mihomo 订阅"' in diag_src)
+check('webui.sh switches 输出 sub_url', 'sub_url=empty' in webui_src and 'sub_url=set' in webui_src)
+check('main.js 诊断行显示订阅状态', '订阅: ' in js_src and 'mihomo 无法启动' in js_src and 'warn-text' in js_src)
+check('样式含 warn-text', '.warn-text {' in css_src)
 check('diagnose.sh 正常态结论优先', '当前正常，无需处理' in diag_src)
 check('desc.sh 异常标记带缺失服务名', 'down_services=' in desc_src and 'down=${down_services}' in desc_src)
 check('desc.sh 存活时清 desc 缺失标记',
@@ -178,6 +183,11 @@ try:
         check(f'--view 输出 {key}', key in kv, res.stdout[-300:])
     check('--view 不打印全量报告', 'SAM 诊断报告' not in res.stdout)
     check('--view conclusion 非空', bool(kv.get('conclusion')), res.stdout[-300:])
+    check('--view services_down_names 有值', bool(kv.get('services_down_names')), res.stdout[-300:])
+    check('--view mihomo_sub 是 set/empty', kv.get('mihomo_sub') in ('set', 'empty'), res.stdout[-300:])
+    check('--view services_down 与缺失名一致',
+          int(kv.get('services_down') or 0) == 0 or kv.get('services_down_names') != 'none',
+          res.stdout[-300:])
     # diag_conclusion 纯函数直跑: mihomo 缺 + SUB_URL 空 必须点明补不上
     cfunc = subprocess.run(['sed', '-n', '/^diag_conclusion()/,/^}/p', 'scripts/diagnose.sh'],
                            cwd=str(REPO), capture_output=True, text=True, timeout=60).stdout

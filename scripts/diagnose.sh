@@ -133,6 +133,13 @@ analyze_auto_stop(){
     service_state=$(cat "${TMP_PATH}/service.state" 2>/dev/null)
     kv "service.state" "${service_state:-无}"
     kv "service.abnormal" "$(cat "${TMP_PATH}/service.abnormal" 2>/dev/null || echo 无)"
+    report_down_names=$(echo "${services_down_names}" | tr -s ' ' | sed 's/^ //; s/ $//')
+    [ -z "${report_down_names}" ] && report_down_names="无"
+    kv "缺失服务" "${report_down_names}"
+    case "$(cfg SUB_URL)" in
+        ''|'()') kv "mihomo 订阅" "未填写(SUB_URL 为空) → mihomo 无法启动" ;;
+        *) kv "mihomo 订阅" "已配置" ;;
+    esac
 
     # watchdog 启动时记录 boot_count；若 watchdog 停机期间系统软重启过，
     # 这个值会变化。它是区分「软重启」与「整组进程被清理」的关键证据
@@ -384,6 +391,12 @@ diag_view(){
         [ "${v_snap_kill:-0}" -gt 0 ] && v_kill=1
     done
 
+    v_names=$(echo "${v_down_names}" | tr -s ' ' | sed 's/^ //; s/ $//')
+    [ -z "${v_names}" ] && v_names="none"
+    case "$(cfg SUB_URL)" in
+        ''|'()') v_sub="empty" ;;
+        *) v_sub="set" ;;
+    esac
     v_conclusion=$(diag_conclusion "${v_state:-}" "${v_down}" "${v_watchdog_dead}" \
         "${v_age:-}" "${v_boot}" "${v_start_fail}" "${v_kill}" "${v_wifi_stops}" "${v_peer}" \
         "${v_down_names}" "$(cfg SUB_URL)" | head -n 1 | sed 's/^ *//')
@@ -411,6 +424,7 @@ diag_view(){
     v_view_at=$(date +%s)
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
+services_down_names=${v_names}
 services_disabled=${v_disabled}
 watchdog_dead=${v_watchdog_dead}
 heartbeat_age=${v_age}
@@ -421,6 +435,7 @@ peer_alive=${v_peer}
 v6_block=${v_v6}
 v6_delta=${v_delta}
 watch_sec=${VIEW_WATCH_SEC}
+mihomo_sub=${v_sub}
 conclusion=${v_conclusion}
 abnormal=${v_abnormal}
 view_at=${v_view_at}"

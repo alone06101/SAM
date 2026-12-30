@@ -363,3 +363,8 @@ body {
     cursor: pointer;
     text-decoration: underline dotted;
 }
+
+.warn-text {
+    color: #ff9f43;
+    font-weight: 600;
+}

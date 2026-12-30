@@ -117,6 +117,11 @@ get_settings(){
 # 运行开关概览: 直通 / 局域网 / IPv6 DNS 阻断
 get_switch_state(){
     echo "bypass=${BYPASS_ENABLE}"
+    sub_raw=$(grep -m1 '^SUB_URL=' "${MODULE_PATH}/setting.conf" 2>/dev/null | cut -d= -f2-)
+    case "${sub_raw}" in
+        ''|'()') echo "sub_url=empty" ;;
+        *) echo "sub_url=set" ;;
+    esac
     echo "lan=${LAN_ACCESS}"
     echo "block_ipv6_dns=${BLOCK_IPV6_DNS}"
     echo "ad_block=${AD_BLOCK_ENABLE}"

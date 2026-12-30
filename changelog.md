@@ -1,3 +1,10 @@
+# 2026.09.07.16
+## 安装收尾自检 / WebUI 订阅提示 / 诊断单列缺失服务
+- `customize.sh` 安装收尾新增 `setting.conf` 行数自检：`setting_line_count()` 统计行数，小于 20 行时按 `ls -1dt /data/adb/SAM-backup/*/` 倒序找最新一份 `>=20` 行的备份回填，并 `ui_print` 打印「已从备份回填: <路径> (N 行)」或「无有效备份可回填」；末尾统一打印 `📄 setting.conf: N 行`
+- `scripts/webui.sh` `get_switch_state` 增 `sub_url=empty|set`（读 `setting.conf` 的 `^SUB_URL=`，`()`/空 视为 empty）；`webroot/js/main.js` `updateSwitchState` 在诊断行追加「订阅: 空(mihomo 无法启动)」（`.warn-text` 橙色高亮）/「已配置」
+- `scripts/diagnose.sh`: `--view` 增两键 `services_down_names`（缺失服务名，无则 `none`）与 `mihomo_sub`（`empty|set`）；诊断报告段新增 `缺失服务` 与 `mihomo 订阅`（空时写「未填写(SUB_URL 为空) → mihomo 无法启动」）两行
+- `webroot/css/styles.css` 增 `.warn-text`；回归: `test_diag_view.py` 键集扩到 17 键 + 订阅提示断言，`test_manual.py` 加 `setting.conf` 1 行 + 有效备份回填的动态自检回归
+
 # 2026.09.07.15
 ## 正常态结论 + 宿主进程兼容
 - `scripts/diagnose.sh` `diag_conclusion`: 新增正常态优先分支 —— state=running 且已启用服务无缺失且守护存活时直接给「服务与守护(watchdog)都在运行，已启用服务无缺失：当前正常，无需处理。」，不再掉进兜底句或被历史 `start_fail` 计数拽去「倾向启动失败」（mihomo 补起来之后结论仍像在报错的问题）

@@ -334,9 +334,13 @@ async function updateSwitchState() {
         const sep = line.indexOf("=");
         if (sep > 0) map[line.slice(0, sep).trim()] = line.slice(sep + 1).trim();
     });
+    const subText = map.sub_url === "empty"
+        ? '<span class="warn-text">空(mihomo 无法启动)</span>'
+        : (map.sub_url === "set" ? "已配置" : "-");
     box.innerHTML = "直通: " + (map.bypass || "-") +
         " · 局域网: " + (map.lan || "-") +
-        " · IPv6DNS: " + (map.block_ipv6_dns || "-");
+        " · IPv6DNS: " + (map.block_ipv6_dns || "-") +
+        " · 订阅: " + subText;
 }
 
 // 监控页诊断结论: fromCache=true 时只读 tmp/diag.view 缓存(webui.sh diagcached)，否则实时跑 --view

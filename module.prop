@@ -1,7 +1,7 @@
 id=SAM
 name=SmartDNS + AdGuardHome + Mihomo
-version=20260907.15
-versionCode=2026090715
+version=20260907.16
+versionCode=2026090716
 author=棕果核
 description=SmartDNS + AdGuardHome + Mihomo 三合一: DNS 分流 / 广告过滤 / TUN 代理, 支持本地 hosts 重写与守护自愈
 updateJson=https://raw.githubusercontent.com/alone06101/SAM/main/update.json

@@ -111,6 +111,36 @@ ui_print "🔰 AdGuardHome ( 账号: root | 密码: root )"
 ui_print "🔰 AdGuardHome ( WebUI: 127.0.0.1:3000 )"
 ui_print "✈️ Mihomo ( WebUI: 127.0.0.1:9090/ui/ )"
 
+# 安装收尾自检: setting.conf 是 shell 片段，安装脚本/编辑器把它写坏(例如压成一行)时
+# 订阅/端口/开关会全丢且服务起不来。行数异常(<20 行)就从 /data/adb/SAM-backup 最新的
+# 有效备份(>=20 行)回填，并明确打印出来，避免用户拿着坏配置以为服务坏了。
+setting_line_count(){
+    wc -l < "${1}" 2>/dev/null | tr -d ' '
+}
+conf_lines=$(setting_line_count "${MODPATH}/setting.conf")
+case "${conf_lines}" in ''|*[!0-9]*) conf_lines=0 ;; esac
+if [ "${conf_lines}" -lt 20 ]; then
+    conf_restored=""
+    for backup_dir in $(ls -1dt /data/adb/SAM-backup/*/ 2>/dev/null); do
+        backup_conf="${backup_dir}setting.conf"
+        [ -f "${backup_conf}" ] || continue
+        backup_lines=$(setting_line_count "${backup_conf}")
+        case "${backup_lines}" in ''|*[!0-9]*) continue ;; esac
+        [ "${backup_lines}" -ge 20 ] || continue
+        if cp -f "${backup_conf}" "${MODPATH}/setting.conf"; then
+            conf_restored="${backup_conf}"
+            conf_lines="${backup_lines}"
+        fi
+        break
+    done
+    if [ -n "${conf_restored}" ]; then
+        ui_print "⚠️ setting.conf 行数异常，已从备份回填: ${conf_restored} (${conf_lines} 行)"
+    else
+        ui_print "⚠️ setting.conf 只有 ${conf_lines} 行且无有效备份可回填，请在 WebUI 或手工补回订阅与开关"
+    fi
+fi
+ui_print "📄 setting.conf: ${conf_lines} 行"
+
 # 临时 root / 只能软重启的环境：安装器返回后由独立进程自动激活。
 # 不能在 customize.sh 里直接 mv MODPATH，因为管理器还在这个目录上做收尾。
 auto_log="/data/adb/SAM-activate.log"
