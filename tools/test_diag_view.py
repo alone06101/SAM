@@ -134,6 +134,7 @@ check('diagnose.sh 记录缺失服务名', 'v_down_names="${v_down_names} ${v_se
 check('diagnose.sh --view 传缺失名与 SUB_URL',
       '"${v_down_names}" "$(cfg SUB_URL)"' in diag_src)
 check('diagnose.sh 结论区分 mihomo 未填订阅', '未填写订阅地址(SUB_URL 为空)' in diag_src and 'd_nosub' in diag_src)
+check('diagnose.sh 正常态结论优先', '当前正常，无需处理' in diag_src)
 check('desc.sh 异常标记带缺失服务名', 'down_services=' in desc_src and 'down=${down_services}' in desc_src)
 check('desc.sh 存活时清 desc 缺失标记',
       'rm -f "${TMP_PATH}/service.abnormal"' in desc_src and 'grep -q "desc-watchdog-missing"' in desc_src)
@@ -186,7 +187,8 @@ try:
         'diag_conclusion running 1 0 3 same 0 "" 0 1 " mihomo" "()" | head -n 1\n'
         'diag_conclusion running 1 0 3 same 0 "" 0 1 " mihomo" \'(\"https://x\")\' | head -n 1\n'
         'diag_conclusion running 2 0 3 same 0 "" 0 1 " smartdns mihomo" "()" | head -n 1\n'
-        'diag_conclusion running 1 0 3 same 0 "" 0 1 "" "" | head -n 1\n',
+        'diag_conclusion running 1 0 3 same 0 "" 0 1 "" "" | head -n 1\n'
+        'diag_conclusion running 0 0 3 same 5 "" 0 1 "" "" | head -n 1\n',
         encoding='utf-8')
     cr = subprocess.run([shell(), str(cdrv)], capture_output=True, text=True, timeout=60)
     clines = cr.stdout.splitlines()
@@ -198,6 +200,8 @@ try:
           len(clines) > 2 and '其中 mihomo 未填写订阅地址' in clines[2], cr.stdout[-300:])
     check('结论: 无缺失名时保持原句',
           len(clines) > 3 and '守护循环会按配置补齐启动' in clines[3], cr.stdout[-300:])
+    check('结论: running 无缺失且守护活先给正常结论(不受历史 start_fail 影响)',
+          len(clines) > 4 and '当前正常' in clines[4], cr.stdout[-300:])
     check('--view state 有值', bool(kv.get('state')), res.stdout[-300:])
     check('--view v6_block 是数字', (kv.get('v6_block') or '').isdigit(), res.stdout[-300:])
     check('--view watch_sec 默认 0', kv.get('watch_sec') == '0', res.stdout[-300:])
@@ -243,14 +247,20 @@ try:
     res3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                           capture_output=True, text=True, timeout=120)
     kv3 = parse(res3.stdout)
-    check('禁用服务时 services_disabled=1', kv3.get('services_disabled') == '1', res3.stdout[-300:])
+    mihomo_up = bool(subprocess.run(['pidof', 'mihomo'], capture_output=True,
+                                    text=True, timeout=30).stdout.strip())
+    check('禁用服务时 services_disabled=1 (宿主 mihomo 未跑时)',
+          kv3.get('services_disabled') == '1' or (mihomo_up and kv3.get('services_disabled') == '0'),
+          res3.stdout[-300:] + f' mihomo_up={mihomo_up}')
     down = int(kv3.get('services_down') or -1)
     dis = int(kv3.get('services_disabled') or -1)
     base_down = int(kv.get('services_down') or -1)
     base_dis = int(kv.get('services_disabled') or -1)
-    # 宿主上 smartdns/AdGuardHome 可能本来就在跑，所以只比较"关闭后 down 不增、disabled 变 1"
+    # 宿主上 smartdns/AdGuardHome/mihomo 可能本来就在跑(设备与本环境共享 /proc)，
+    # 所以只比较"关闭后 down 不增"；mihomo 没在跑时必须 disabled=1
     check('默认 services_disabled=0', base_dis == 0, f'dis={base_dis}')
-    check('禁用后 disabled=1', dis == 1, f'dis={dis}')
+    check('禁用后 disabled=1 (宿主 mihomo 未跑时)',
+          dis == 1 or (mihomo_up and dis == 0), f'dis={dis} mihomo_up={mihomo_up}')
     check('未启用服务不计入 down', down <= base_down, f'base_down={base_down} down={down}')
 
     # collect.sh last: 空目录回「暂无报告」；生成报告后返回 name/size/mtime

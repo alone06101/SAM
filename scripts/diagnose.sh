@@ -55,7 +55,11 @@ diag_conclusion(){
     d_down_names="${10:-}"
     d_sub_url="${11:-}"
 
-    if [ "${d_start_fail:-0}" -gt 0 ] && [ -z "${d_kill}" ]; then
+    # 正常态优先: running + 守护活 + 无缺失服务时，历史 start_fail 计数不该把结论拽去
+    # "倾向启动失败"，否则 mihomo 补齐后结论仍像在报错
+    if [ "${d_state}" = "running" ] && [ "${d_down}" -eq 0 ] && [ "${d_watchdog_dead}" -eq 0 ]; then
+        echo "  服务与守护(watchdog)都在运行，已启用服务无缺失：当前正常，无需处理。"
+    elif [ "${d_start_fail:-0}" -gt 0 ] && [ -z "${d_kill}" ]; then
         echo "  倾向启动失败/自行退出(不是被系统杀)：module.log 有 ${d_start_fail} 次服务启动失败记录。"
         echo "  下一步：看 tmp/<服务>.out 最后几行(上面 service own log 段)，那是服务自己吐的失败原因。"
         echo "  常见原因：软链/解释器缺失、端口被占、配置校验不过、二进制权限。"

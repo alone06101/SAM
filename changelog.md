@@ -1,3 +1,8 @@
+# 2026.09.07.15
+## 正常态结论 + 宿主进程兼容
+- `scripts/diagnose.sh` `diag_conclusion`: 新增正常态优先分支 —— state=running 且已启用服务无缺失且守护存活时直接给「服务与守护(watchdog)都在运行，已启用服务无缺失：当前正常，无需处理。」，不再掉进兜底句或被历史 `start_fail` 计数拽去「倾向启动失败」（mihomo 补起来之后结论仍像在报错的问题）
+- `tools/test_diag_view.py`: 加正常态纯函数断言（down=0 且带 start_fail=5 仍给正常结论）；服务禁用断言兼容宿主 mihomo 真在跑（设备与本环境共享 `/proc`）
+
 # 2026.09.07.14
 ## 修复: 安装时 setting.conf 被压成一行 / 缺失服务结论点明原因
 - `customize.sh` `modify_setting`: 旧实现未锚定 `^键=`，`HOST_METHOD` 同时命中注释行 `# true 时默认走 HOST_METHOD=dns` 与赋值行，`line_number` 变成两行号，`sed "${line_number}c ..."` 被拆成多条命令，129 行 `setting.conf` 安装后被压成最后一步那行（只剩 `SMARTDNS_DUALSTACK=true`），订阅/端口/开关全部丢；现改为 `grep -m1 "^键="` 取值、`grep -n "^键=" | head -n 1 | cut -d: -f1` 取单个行号、行号缺失直接 return、awk 整行替换（缺 awk 回退转义 sed）
