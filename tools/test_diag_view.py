@@ -154,6 +154,11 @@ check('main.js 回填提示可点开明细', 'install-warn' in js_src and 'diag-
       and 'iwBox.classList.toggle("show")' in js_src)
 check('main.js source=default 红色告警', 'source=default' in js_src
       and '已回退默认配置，请重填订阅' in js_src and 'danger-text' in js_src)
+check('main.js 解析 install.warn 成中文行', 'function parseInstallWarn' in js_src
+      and '回填时间: ' in js_src and '原 ' in js_src and '行 → ' in js_src and 'sub-tip-raw' in js_src)
+check('main.js 默认回退明细带去填订阅指引', '默认配置' in js_src and 'sub-tip-guide' in js_src
+      and 'diag-sub-tip' in js_src)
+check('样式含副文本与指引块', '.sub-tip-raw {' in css_src and '.sub-tip-guide {' in css_src)
 check('样式含 danger-text', '.danger-text {' in css_src)
 check('collect.sh 报告头写 install.warn 与 broken 前 5 行',
       'echo "install.warn: $(head -n 1 "${TMP_PATH}/install.warn"' in collect_src
@@ -209,6 +214,18 @@ try:
         check(f'--view 输出 {key}', key in kv, res.stdout[-300:])
     check('--view 不打印全量报告', 'SAM 诊断报告' not in res.stdout)
     check('--view conclusion 非空', bool(kv.get('conclusion')), res.stdout[-300:])
+    # install.warn source=default 的动态断言
+    iw_file = SANDBOX / 'tmp' / 'install.warn'
+    iw_file.write_text('conf-restored 2026-12-30 20:10:00 origin_lines=1 lines=129 source=default\n',
+                       encoding='utf-8')
+    sw = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'switches'],
+                        capture_output=True, text=True, timeout=120)
+    check('switches 动态输出 install_warn source=default',
+          'install_warn=' in sw.stdout and 'source=default' in sw.stdout, sw.stdout[-300:])
+    iw_file.unlink()
+    sw2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'switches'],
+                         capture_output=True, text=True, timeout=120)
+    check('删除 install.warn 后 switches 不再输出', 'install_warn=' not in sw2.stdout, sw2.stdout[-300:])
     check('--view services_down_names 有值', bool(kv.get('services_down_names')), res.stdout[-300:])
     check('--view mihomo_sub 是 set/empty', kv.get('mihomo_sub') in ('set', 'empty'), res.stdout[-300:])
     check('--view services_down 与缺失名一致',

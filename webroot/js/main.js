@@ -376,7 +376,25 @@ async function updateSwitchState() {
     const iwBox = document.getElementById("diag-install-warn");
     const iwSpan = document.getElementById("install-warn");
     if (iwBox && iwSpan) {
-        iwBox.textContent = "install.warn: " + map.install_warn;
+        iwBox.textContent = "";
+        const iwParsed = parseInstallWarn(map.install_warn);
+        const iwLine = document.createElement("div");
+        iwLine.textContent = iwParsed
+            ? ("回填时间: " + iwParsed.at + " · 原 " + iwParsed.origin + " 行 → " +
+               iwParsed.lines + " 行 · 来源: " + iwParsed.source)
+            : ("install.warn: " + map.install_warn);
+        iwBox.appendChild(iwLine);
+        const iwRaw = document.createElement("div");
+        iwRaw.className = "sub-tip-raw";
+        iwRaw.textContent = "原行: " + map.install_warn;
+        iwBox.appendChild(iwRaw);
+        if (iwParsed && iwParsed.source === "默认配置") {
+            const subTipEl = document.getElementById("diag-sub-tip");
+            const iwGuide = document.createElement("div");
+            iwGuide.className = "sub-tip-guide";
+            iwGuide.textContent = subTipEl ? subTipEl.textContent : "订阅为空时 mihomo 无法启动：编辑 setting.conf 的 SUB_URL 后重启服务";
+            iwBox.appendChild(iwGuide);
+        }
         iwSpan.onclick = (ev) => {
             if (ev && ev.stopPropagation) ev.stopPropagation();
             iwBox.classList.toggle("show");
@@ -531,4 +549,11 @@ async function manualAction(cmd, label) {
     }
     updateServiceStatus();
     updateDiagView();
+}
+
+// 解析 install.warn 首行: conf-restored <日期 时间> origin_lines=N lines=M source=backup|default
+function parseInstallWarn(line) {
+    const m = /^conf-restored\s+(\S+\s+\S+)\s+origin_lines=(\S+)\s+lines=(\S+)\s+source=(\S+)/.exec(line || "");
+    if (!m) return null;
+    return { at: m[1], origin: m[2], lines: m[3], source: m[4] === "default" ? "默认配置" : "备份" };
 }

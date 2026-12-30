@@ -1,3 +1,10 @@
+# 2026.09.07.20
+## 回填明细中文化 / 默认回退带去填订阅指引 / switches 动态回归
+- `webroot/js/main.js`: 新增 `parseInstallWarn()` 解析 `conf-restored <日期 时间> origin_lines=N lines=M source=backup|default`；明细块改中文行「回填时间: … · 原 N 行 → M 行 · 来源: 备份|默认配置」，原文降为 `.sub-tip-raw` 小字
+- `source=default` 时明细块追加 `.sub-tip-guide` 去填订阅指引（复用 `#diag-sub-tip` 文本，左侧橙色竖条）
+- `webroot/css/styles.css` 增 `.sub-tip-raw` / `.sub-tip-guide`
+- 回归: `test_diag_view.py` 增 `parseInstallWarn` / 中文行 / 指引块 / 样式断言，并加动态断言：沙盒写 `source=default` 的 `tmp/install.warn` → `webui.sh switches` 输出含 `install_warn=` 与 `source=default`，删除后不再输出
+
 # 2026.09.07.19
 ## 回填明细可点 / 默认回退告警 / 报告头带 install.warn
 - WebUI 诊断行的回填提示改为可点 `#install-warn`，点击展开 `#diag-install-warn` 显示 `install.warn` 原文（`conf-restored <时间> origin_lines=<原> lines=<后> source=backup|default`）
