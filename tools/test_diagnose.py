@@ -86,15 +86,21 @@ try:
     # 报告头「清理开机」行: cleanup_boot 与当前 tmp/boot.count 对照
     (SANDBOX / 'tmp' / 'boot.count').write_text('140\n', encoding='utf-8')
     (SANDBOX / 'tmp' / 'cleanup.stamp').write_text(
-        'cleanup_at=1790000000 cleanup_count=2 cleanup_names=a,b cleanup_full=a,b cleanup_boot=140\n',
+        'cleanup_at=1790000000 cleanup_count=2 cleanup_names=a,b cleanup_full=a,b cleanup_boot=140'
+        ' cleanup_prev_at=1789990000 cleanup_prev_count=1 cleanup_prev_boot=140\n',
         encoding='utf-8')
     diag_boot = run('diagnose.sh')
     check('报告头清理开机与当前一致', '清理开机' in diag_boot.stdout
           and 'boot=140（与当前一致）' in diag_boot.stdout, diag_boot.stdout[:500])
     (SANDBOX / 'tmp' / 'boot.count').write_text('141\n', encoding='utf-8')
     diag_boot2 = run('diagnose.sh')
+    check('报告头清理开机与当前一致', '上一次清理' in diag_boot.stdout
+          and '1789990000 / 1 个 · boot=140（与当前一致）' in diag_boot.stdout,
+          diag_boot.stdout[:600])
     check('报告头清理开机与当前不一致', 'boot=140（与当前不一致' in diag_boot2.stdout,
           diag_boot2.stdout[:500])
+    check('报告头上一次清理与当前不一致', '1789990000 / 1 个 · boot=140（与当前不一致' in diag_boot2.stdout,
+          diag_boot2.stdout[:600])
     for f in ('cleanup.stamp', 'boot.count'):
         fp = SANDBOX / 'tmp' / f
         if fp.exists():
@@ -106,6 +112,11 @@ try:
     check('--auto-stop 不输出模块目录段', '模块目录' not in auto.stdout)
 
     clear_dir(DEBUG_DIR)
+    (SANDBOX / 'tmp' / 'boot.count').write_text('141\n', encoding='utf-8')
+    (SANDBOX / 'tmp' / 'cleanup.stamp').write_text(
+        'cleanup_at=1790000100 cleanup_count=3 cleanup_names=a,b,c cleanup_full=a,b,c cleanup_boot=141'
+        ' cleanup_prev_at=1790000000 cleanup_prev_count=2 cleanup_prev_boot=141\n',
+        encoding='utf-8')
     collected = run('collect.sh')
     check('collect 退出 0', collected.returncode == 0, collected.stderr[-300:])
     reports = sorted(DEBUG_DIR.glob('SAM-report-*.txt')) if DEBUG_DIR.exists() else []
@@ -116,6 +127,8 @@ try:
         check('报告含模块日志段', 'module.log' in text)
         check('报告头含清理开机/上次清理/描述刷新失败行',
               '清理开机' in text and '上次清理' in text and '描述刷新失败' in text)
+        check('collect 报告头含上一次清理行(一致)',
+              '上一次清理: 1790000000 / 2 个 · boot=141（与当前一致）' in text)
     listed = run('collect.sh', 'list')
     check('collect list 退出 0', listed.returncode == 0, listed.stderr[-200:])
     check('collect list 列出报告', 'SAM-report-' in listed.stdout)

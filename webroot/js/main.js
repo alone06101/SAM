@@ -489,6 +489,7 @@ async function updateDiagView(watchSec, fromCache) {
     const cleanNames = document.getElementById("diag-cleanup-names");
     const cleanCopy = document.getElementById("diag-cleanup-copy");
     const cleanCopyFull = document.getElementById("diag-cleanup-copy-full");
+    const cleanCopySum = document.getElementById("diag-cleanup-copy-summary");
     // 距今秒数 → 中文相对时间；无值返回空串
     const relText = (sec) => {
         const sNum = parseInt(sec, 10);
@@ -541,10 +542,13 @@ async function updateDiagView(watchSec, fromCache) {
                         ? " · boot=" + map.cleanup_prev_boot +
                           (map.cleanup_prev_same_boot === "1" ? "（与当前一致）" : "（与当前不一致）")
                         : "";
+                    const pNames = (map.cleanup_prev_names && map.cleanup_prev_names !== "none")
+                        ? map.cleanup_prev_names.split(",").join(" / ") : "-";
                     prevNote = " · 上次: " + p2(pT.getMonth() + 1) + "-" + p2(pT.getDate()) + " " +
                         p2(pT.getHours()) + ":" + p2(pT.getMinutes()) +
                         (pRel ? "（距今 " + pRel + "）" : "") +
-                        " / " + (map.cleanup_prev_count || "0") + " 个" + pBoot;
+                        " / " + (map.cleanup_prev_count || "0") + " 个" + pBoot +
+                        " · 上次清单: " + pNames;
                 }
                 cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames + cHidden +
                     prevNote + " · 原文: " + (map.cleanup_raw || "-") + bootNote;
@@ -554,6 +558,20 @@ async function updateDiagView(watchSec, fromCache) {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     const copied = await copyPlainText(map.cleanup_raw || "");
                     showToast(copied ? "清理原文已复制" : "复制未成功，按原文手抄");
+                };
+            }
+            if (cleanCopySum) {
+                cleanCopySum.onclick = async (ev) => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    const dash = (v) => (v && v !== "none" && v !== "") ? v : "-";
+                    const sumLine = "清理摘要: at=" + dash(map.cleanup_at) +
+                        " count=" + (map.cleanup_count || "0") +
+                        " boot=" + dash(map.cleanup_boot) +
+                        " prev_at=" + dash(map.cleanup_prev_at) +
+                        " prev_count=" + (map.cleanup_prev_count || "0") +
+                        " prev_boot=" + dash(map.cleanup_prev_boot);
+                    const copied = await copyPlainText(sumLine);
+                    showToast(copied ? "清理摘要已复制" : "复制未成功，按摘要手抄");
                 };
             }
             if (cleanCopyFull) {
@@ -575,6 +593,7 @@ async function updateDiagView(watchSec, fromCache) {
             if (cleanDetail) cleanDetail.classList.remove("show");
             if (cleanNames) cleanNames.textContent = "-";
             if (cleanCopyFull) cleanCopyFull.hidden = true;
+            if (cleanCopySum) cleanCopySum.hidden = true;
         }
     }
     const dfBox = document.getElementById("diag-descfail");

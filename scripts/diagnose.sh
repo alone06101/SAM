@@ -444,6 +444,7 @@ diag_view(){
     v_cleanup_full="none"
     v_cleanup_prev_at="none"
     v_cleanup_prev_count="0"
+    v_cleanup_prev_names="none"
     v_cleanup_prev_age="none"
     v_cleanup_prev_boot="none"
     v_cleanup_prev_same_boot=0
@@ -468,6 +469,8 @@ diag_view(){
         case "${v_cleanup_prev_at}" in ''|null) v_cleanup_prev_at="none" ;; esac
         case "${v_cleanup_prev_count}" in ''|*[!0-9]*) v_cleanup_prev_count="0" ;; esac
         case "${v_cleanup_prev_boot}" in ''|null) v_cleanup_prev_boot="none" ;; esac
+        v_cleanup_prev_names=$(sed -n 's/.*cleanup_prev_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        case "${v_cleanup_prev_names}" in ''|null) v_cleanup_prev_names="none" ;; esac
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
         [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
@@ -544,6 +547,7 @@ cleanup_prev_count=${v_cleanup_prev_count}
 cleanup_prev_age=${v_cleanup_prev_age}
 cleanup_prev_boot=${v_cleanup_prev_boot}
 cleanup_prev_same_boot=${v_cleanup_prev_same_boot}
+cleanup_prev_names=${v_cleanup_prev_names}
 cleanup_same_boot=${v_cleanup_same_boot}
 cleanup_names_truncated=${v_cleanup_truncated}
 cleanup_hidden=${v_cleanup_hidden}
@@ -621,6 +625,18 @@ if [ -n "${cl_at_all}" ]; then
     fi
 else
     kv "清理开机" "无"
+fi
+cl_prev_at_all=$(sed -n 's/.*cleanup_prev_at=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+cl_prev_n_all=$(sed -n 's/.*cleanup_prev_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+cl_prev_boot_all=$(sed -n 's/.*cleanup_prev_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+if [ -n "${cl_at_all}" ] && [ -n "${cl_prev_at_all}" ] && [ "${cl_prev_at_all}" != "none" ]; then
+    if [ -n "${cl_prev_boot_all}" ] && [ "${cl_prev_boot_all}" = "${cur_boot_all}" ]; then
+        kv "上一次清理" "${cl_prev_at_all} / ${cl_prev_n_all:-0} 个 · boot=${cl_prev_boot_all}（与当前一致）"
+    else
+        kv "上一次清理" "${cl_prev_at_all} / ${cl_prev_n_all:-0} 个 · boot=${cl_prev_boot_all:-none}（与当前不一致，当前 ${cur_boot_all:-未知}）"
+    fi
+else
+    kv "上一次清理" "无"
 fi
 df_at_all=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
 case "${df_at_all}" in ''|*[!0-9]*) df_at_all="" ;; esac

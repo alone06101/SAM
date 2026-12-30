@@ -209,6 +209,18 @@ do_collect(){
         else
             echo "清理开机: 无"
         fi
+        cl_prev_at=$(sed -n 's/.*cleanup_prev_at=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        cl_prev_n=$(sed -n 's/.*cleanup_prev_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        cl_prev_boot=$(sed -n 's/.*cleanup_prev_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        if [ -n "${cl_at}" ] && [ -n "${cl_prev_at}" ] && [ "${cl_prev_at}" != "none" ]; then
+            if [ -n "${cl_prev_boot}" ] && [ "${cl_prev_boot}" = "${cur_boot}" ]; then
+                echo "上一次清理: ${cl_prev_at} / ${cl_prev_n:-0} 个 · boot=${cl_prev_boot}（与当前一致）"
+            else
+                echo "上一次清理: ${cl_prev_at} / ${cl_prev_n:-0} 个 · boot=${cl_prev_boot:-none}（与当前不一致，当前 ${cur_boot:-未知}）"
+            fi
+        else
+            echo "上一次清理: 无"
+        fi
         df_at=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
         case "${df_at}" in ''|*[!0-9]*) df_at="" ;; esac
         if [ -n "${df_at}" ]; then

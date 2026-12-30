@@ -35,7 +35,7 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
         'cleanup_full', 'cleanup_boot', 'cleanup_boot_now', 'cleanup_prev_at',
-        'cleanup_prev_count', 'cleanup_prev_age', 'cleanup_prev_boot', 'cleanup_prev_same_boot',
+        'cleanup_prev_count', 'cleanup_prev_age', 'cleanup_prev_boot', 'cleanup_prev_same_boot', 'cleanup_prev_names',
         'cleanup_same_boot', 'cleanup_names_truncated', 'cleanup_hidden',
         'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
 

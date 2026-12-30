@@ -39,6 +39,14 @@ check('main.js 上次清理行尾省略项数提示', ' · 省略 ' in js and 'c
 check('main.js 上一次清理相对时间与 boot 对照',
       'cleanup_prev_age' in js and 'cleanup_prev_boot' in js
       and '（与当前一致）' in js and '（与当前不一致）' in js)
+check('index.html 清理摘要按钮', 'id="diag-cleanup-copy-summary"' in html
+      and '复制清理摘要' in html)
+check('main.js 摘要按钮绑定与摘要行字段',
+      'cleanCopySum.onclick' in js and '清理摘要: at=' in js
+      and 'prev_at=' in js and 'prev_count=' in js and 'prev_boot=' in js
+      and '清理摘要已复制' in js)
+check('main.js 无清理戳时隐藏摘要按钮', 'if (cleanCopySum) cleanCopySum.hidden = true;' in js)
+check('main.js 明细显示上次清单', ' · 上次清单: ' in js and 'cleanup_prev_names' in js)
 
 check('webui.sh pid 分支 watchdog', 'pgrep -f "${SCRIPTS_PATH}/watchdog.sh"' in webui)
 check('webui.sh pid 分支 supervisor', 'pgrep -f "${SCRIPTS_PATH}/supervisor.sh"' in webui)

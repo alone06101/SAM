@@ -1,3 +1,11 @@
+# 2026.09.07.32
+## 报告头「上一次清理」行 / 上次清理名单 prev_names / 复制清理摘要按钮
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前读旧戳 `cleanup_names`（缺/null 回落 none，变量 `cs_prev_names`），写戳行追加 `cleanup_prev_names=<名单|none>`
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_prev_names`（缺/null 回落 none），`--view` 键 35→36；全量报告头新增 `kv "上一次清理"`（`<at> / <n> 个 · boot=<b>（与当前一致）` / `boot=<b>（与当前不一致，当前 <n>）` / `无`）
+- `scripts/collect.sh` 报告头新增 `上一次清理: <at> / <n> 个 · boot=<b>（…）` 行，口径与 diagnose 一致
+- `webroot/index.html`：`.sub-tip-actions` 增 `#diag-cleanup-copy-summary`「复制清理摘要」；`webroot/js/main.js` 明细在上一次清理存在时追加「 · 上次清单: a / b / c」，摘要按钮写 `copyPlainText("清理摘要: at=… count=… boot=… prev_at=… prev_count=… prev_boot=…")`，无清理戳时隐藏
+- 回归: `test_diag_view.py` `KEYS` 35→36；`test_diagnose.py` 增报告头与 collect「上一次清理」一致/不一致断言；`test_stale_tmp.py` 场景 H 增 `cleanup_prev_names` none/backup.stamp 与静态断言；`test_webui_monitor.py` 增摘要按钮、摘要字段、上次清单断言
+
 # 2026.09.07.31
 ## 上一次清理相对时间与开机对照 / 完整名单按钮带项数 / 行尾省略项数提示
 - `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前再读旧戳 `cleanup_prev_boot`（缺/非数字写 none），写戳行追加该键
