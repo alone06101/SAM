@@ -1,0 +1,244 @@
+#!/system/bin/sh
+# 守护循环 - 每 5 秒自检一次
+# 1. 服务掉线自动拉起(退避 6 轮 = 30 秒)
+# 2. DNS 重定向链 / IPv6 阻断 / TUN 转发规则被清自动重建(每 10 秒检查一次)
+# 3. 日志超限自动轮转(保留尾 200 行)
+# 4. setting.conf 运行指纹变化触发受控 reload
+# 5. boot.count 补写，区分整组进程被清理与系统重启
+#
+# scripts/service.sh stop 会写 stopped，守护看到 stopped 只休眠、不拉起
+
+source "/data/adb/modules/SAM/scripts/base.sh"
+
+sam_lock_acquire "watchdog_instance" 2 || exit 0
+trap 'log "e" "守护循环收到退出信号，已停止"; sam_lock_release "watchdog_instance"; exit 0' HUP INT TERM
+
+STATE_FILE="${TMP_PATH}/service.state"
+SETTING_FILE="${MODULE_PATH}/setting.conf"
+LOG_MAX_SIZE=102400
+BACKOFF_ROUNDS=6
+
+if ! has_cmd pgrep && ! has_cmd pidof; then
+    log "e" "缺少 pgrep/pidof，守护循环退出(避免反复重启服务)"
+    exit 0
+fi
+
+protect_process "$$"
+
+# 记录本次启动时的系统 boot_count；若变化把旧值写 boot.count.previous 并记事件
+record_boot_count(){
+    boot_now=$(settings get global boot_count 2> /dev/null)
+    case "${boot_now}" in
+        ''|null|*[!0-9]*) return 0 ;;
+    esac
+    boot_prev=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
+    case "${boot_prev}" in
+        ''|null|*[!0-9]*) boot_prev="" ;;
+    esac
+    if [ -n "${boot_prev}" ] && [ "${boot_prev}" != "${boot_now}" ]; then
+        printf '%s\n' "${boot_prev}" > "${TMP_PATH}/boot.count.previous" 2> /dev/null
+        record_service_event "boot count changed ${boot_prev} -> ${boot_now} (system/framework restarted)"
+    fi
+    printf '%s\n' "${boot_now}" > "${TMP_PATH}/boot.count" 2> /dev/null
+}
+record_boot_count
+
+# 影响运行进程/端口/防火墙/Hosts 生效面的设置指纹
+runtime_config_fingerprint(){
+    printf '%s\n' \
+        "${SMARTDNS_ENABLE}" "${AGH_ENABLE}" "${MIHOMO_ENABLE}" \
+        "${AGH_DNS_PORT}" "${MIHOMO_DNS_PORT}" "${MODULE_DNS_MODE}" \
+        "${HOST_ENABLE}" "${HOST_METHOD}" \
+        "${MIHOMO_DNS_MODE}" "${TUN_DEVICE}" "${BLOCK_IPV6_DNS}" \
+        "${IP_IPTABLES}" "${CRONTAB_ENABLE}" \
+        "${SUB_URL[*]}" "${EXCLUDE_NODE}" "${ENABLE_WHITELIST}" \
+        "${WHITELIST_MODE}" "${BLACKLIST_WIFI[*]}"
+}
+
+# 日志轮转: 保留最后 200 行而不是整份清空
+rotate_log(){
+    [ -f "${LOG_FILE}" ] || return 0
+    [ "$(wc -c < "${LOG_FILE}")" -ge ${LOG_MAX_SIZE} ] || return 0
+    tail -n 200 "${LOG_FILE}" > "${LOG_FILE}.rot" 2> /dev/null && mv -f "${LOG_FILE}.rot" "${LOG_FILE}"
+}
+
+# 服务 stdout 用 O_APPEND 打开，不能 mv(进程仍写旧 inode): 取尾部后原地截断重写
+rotate_append_log(){
+    rotate_target="${1}"
+    [ -f "${rotate_target}" ] || return 0
+    [ "$(wc -c < "${rotate_target}")" -ge ${LOG_MAX_SIZE} ] || return 0
+    tail -n 200 "${rotate_target}" > "${rotate_target}.rot" 2> /dev/null && \
+        cat "${rotate_target}.rot" > "${rotate_target}" 2> /dev/null
+    rm -f "${rotate_target}.rot"
+}
+
+rotate_all_logs(){
+    rotate_log
+    rotate_append_log "${TMP_PATH}/smartdns.log"
+    rotate_append_log "${TMP_PATH}/${AGH_BIN}.log"
+    rotate_append_log "${TMP_PATH}/${MIHOMO_BIN}.log"
+}
+
+any_dns_service(){
+    isRun ${SMARTDNS_BIN} || isRun ${AGH_BIN} || isRun ${MIHOMO_BIN}
+}
+
+sd_backoff=0
+agh_backoff=0
+mihomo_backoff=0
+service_state_changed=0
+
+# 服务存活检查 + 掉线拉起(退避 6 轮，避免每 5 秒刷日志 + 反复 fork)
+ensure_service(){
+    if [ "${SMARTDNS_ENABLE}" = "true" ]; then
+        if isRun ${SMARTDNS_BIN}; then
+            sd_backoff=0
+        elif [ ${sd_backoff} -eq 0 ]; then
+            log "e" "守护: ${SMARTDNS_BIN} 掉线，重新拉起"
+            record_service_event "watchdog start ${SMARTDNS_BIN}"
+            ${SERVICE_PATH}/sd.sh start
+            sd_backoff=1
+            service_state_changed=1
+        else
+            sd_backoff=$((sd_backoff + 1))
+            [ ${sd_backoff} -ge ${BACKOFF_ROUNDS:-6} ] && sd_backoff=0
+        fi
+    fi
+    if [ "${AGH_ENABLE}" = "true" ]; then
+        if isRun ${AGH_BIN}; then
+            agh_backoff=0
+        elif [ ${agh_backoff} -eq 0 ]; then
+            log "e" "守护: ${AGH_BIN} 掉线，重新拉起"
+            record_service_event "watchdog start ${AGH_BIN}"
+            ${SERVICE_PATH}/agh.sh start
+            agh_backoff=1
+            service_state_changed=1
+        else
+            agh_backoff=$((agh_backoff + 1))
+            [ ${agh_backoff} -ge ${BACKOFF_ROUNDS:-6} ] && agh_backoff=0
+        fi
+    fi
+    if [ "${MIHOMO_ENABLE}" = "true" ]; then
+        if isRun ${MIHOMO_BIN}; then
+            mihomo_backoff=0
+        elif [ ${mihomo_backoff} -eq 0 ]; then
+            log "e" "守护: ${MIHOMO_BIN} 掉线，重新拉起"
+            record_service_event "watchdog start ${MIHOMO_BIN}"
+            ${SERVICE_PATH}/mihomo.sh start
+            mihomo_backoff=1
+            service_state_changed=1
+        else
+            mihomo_backoff=$((mihomo_backoff + 1))
+            [ ${mihomo_backoff} -ge ${BACKOFF_ROUNDS:-6} ] && mihomo_backoff=0
+        fi
+    fi
+}
+
+# 当前 DNS 入口端口(与 scripts/iptables/dns.sh 判定同序)
+current_dns_port(){
+    port=""
+    if [ "${MODULE_DNS_MODE}" = "1" ] && [ "${AGH_ENABLE}" = "true" ] && isRun ${AGH_BIN}; then
+        port=${AGH_DNS_PORT}
+    elif [ "${MIHOMO_ENABLE}" = "false" ] && [ "${AGH_ENABLE}" = "true" ] && isRun ${AGH_BIN}; then
+        port=${AGH_DNS_PORT}
+    elif [ "${MODULE_DNS_MODE}" = "2" ] && [ "${MIHOMO_ENABLE}" = "true" ] && isRun ${MIHOMO_BIN}; then
+        port=${MIHOMO_DNS_PORT}
+    elif [ "${MODULE_DNS_MODE}" = "false" ] && [ "${AGH_ENABLE}" = "false" ] && isRun ${SMARTDNS_BIN}; then
+        port=$(sed -n 's/^bind .*:\([0-9][0-9]*\).*$/\1/p' "${SMARTDNS_CONF}" 2> /dev/null | head -n 1)
+    fi
+    echo "${port}"
+}
+
+# DNS 重定向链 / IPv6 阻断自愈
+ensure_dns_rules(){
+    any_dns_service || return 0
+    cur_port=$(current_dns_port)
+    [ -n "${cur_port}" ] || return 0
+
+    chain_port=$(${iptables_w} -t nat -S REDIRECT_DNS 2> /dev/null | grep -oE "to-ports [0-9]+" | head -1 | awk '{print $2}')
+    if [ -z "${chain_port}" ] || [ "${chain_port}" != "${cur_port}" ]; then
+        log "i" "守护: DNS 重定向链缺失或端口不匹配(${chain_port:-无} -> ${cur_port})，重建"
+        ${IPTABLES_PATH}/dns.sh disable > /dev/null 2>&1
+        ${IPTABLES_PATH}/dns.sh enable
+        return 0
+    fi
+
+    if [ "${BLOCK_IPV6_DNS}" = "true" ]; then
+        ${ip6tables_w} -t filter -C OUTPUT -j BLOCK_IPV6_DNS > /dev/null 2>&1 || {
+            log "i" "守护: IPv6 DNS 阻断规则丢失，重新添加"
+            ${IPTABLES_PATH}/dns.sh enable
+        }
+    fi
+}
+
+# TUN 转发规则丢失则重建
+ensure_tun_rules(){
+    isRun ${MIHOMO_BIN} || return 0
+    tun_rule_missing=0
+    ${iptables_w} -C FORWARD -o ${TUN_DEVICE} -j ACCEPT > /dev/null 2>&1 || tun_rule_missing=1
+    ${iptables_w} -C FORWARD -i ${TUN_DEVICE} -j ACCEPT > /dev/null 2>&1 || tun_rule_missing=1
+    if ${ip6tables_w} -L FORWARD > /dev/null 2>&1; then
+        ${ip6tables_w} -C FORWARD -o ${TUN_DEVICE} -j ACCEPT > /dev/null 2>&1 || tun_rule_missing=1
+        ${ip6tables_w} -C FORWARD -i ${TUN_DEVICE} -j ACCEPT > /dev/null 2>&1 || tun_rule_missing=1
+    fi
+    [ ${tun_rule_missing} -eq 0 ] && return 0
+    log "i" "守护: TUN 转发规则缺失，重新添加"
+    ${IPTABLES_PATH}/mihomo.sh add
+}
+
+# 初始状态: 没有状态文件时视为运行中
+[ -f "${STATE_FILE}" ] || echo running > "${STATE_FILE}"
+
+loop_count=0
+setting_sum=""
+runtime_print=""
+runtime_print=$(runtime_config_fingerprint)
+log "i" "守护循环已启动(每 5 秒自检)"
+date +%s > "${TMP_PATH}/watchdog.heartbeat" 2> /dev/null
+
+while true; do
+    loop_count=$((loop_count + 1))
+    date +%s > "${TMP_PATH}/watchdog.heartbeat" 2> /dev/null
+
+    # 模块更新会换 tmp 目录，boot.count 随之丢失；缺文件就补写
+    [ -f "${TMP_PATH}/boot.count" ] || record_boot_count
+
+    # 手动停止 / WiFi 黑名单触发的停止都不自动拉起
+    case "$(cat "${STATE_FILE}" 2> /dev/null)" in
+        stopped*)
+            sleep 5
+            continue
+            ;;
+    esac
+
+    if [ $((loop_count % 2)) -eq 0 ]; then
+        rotate_all_logs
+    fi
+
+    # 配置指纹: setting.conf 变化后重读，运行值变化才 reload
+    new_sum=$(cksum "${SETTING_FILE}" 2> /dev/null)
+    if [ "${new_sum}" != "${setting_sum}" ]; then
+        setting_sum="${new_sum}"
+        source "${SETTING_FILE}" 2> /dev/null
+        [ -z "${HOST_METHOD}" ] && HOST_METHOD="dns"
+        new_print=$(runtime_config_fingerprint)
+        if [ -n "${runtime_print}" ] && [ "${new_print}" != "${runtime_print}" ]; then
+            log "i" "守护: 配置运行指纹变化，执行受控 reload"
+            runtime_print="${new_print}"
+            sh "${SCRIPTS_PATH}/service.sh" reload > /dev/null 2>&1
+            service_state_changed=1
+        else
+            runtime_print="${new_print}"
+        fi
+    fi
+
+    ensure_service
+
+    if [ ${service_state_changed} -eq 1 ] || [ $((loop_count % 2)) -eq 0 ]; then
+        ensure_dns_rules
+        ensure_tun_rules
+        service_state_changed=0
+    fi
+
+    sleep 5
+done

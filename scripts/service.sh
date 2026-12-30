@@ -1,6 +1,16 @@
 # 加载基础脚本
 source "/data/adb/modules/SAM/scripts/base.sh"
 
+# 确保守护循环与监督进程在运行
+ensure_watchdog(){
+    if ! pgrep -f "${SCRIPTS_PATH}/watchdog.sh" > /dev/null 2>&1; then
+        detach_exec sh "${SCRIPTS_PATH}/watchdog.sh" > /dev/null 2>&1
+    fi
+    if ! pgrep -f "${SCRIPTS_PATH}/supervisor.sh" > /dev/null 2>&1; then
+        detach_exec sh "${SCRIPTS_PATH}/supervisor.sh" > /dev/null 2>&1
+    fi
+}
+
 # 启动
 start(){
     # Hosts 生效面准备: dns=启动 AGH 前登记本地过滤器; mount=重挂 hosts; 关闭=清干净
@@ -75,13 +85,18 @@ stop(){
 case "$1" in
     # 启动
     start)        
-        rm -rf ${TMP_PATH}/*
+        [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
+        rm -rf ${TMP_PATH}/* 2> /dev/null
+        echo running > "${TMP_PATH}/service.state"
         log "i" "start >>>"
         start
         log "i" "<<< start"
+        ensure_watchdog
         ;;
     # 停止
     stop)
+        [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
+        echo stopped > "${TMP_PATH}/service.state"
         > ${LOG_FILE}
         log "i" "stop >>>"
         stop        
@@ -89,9 +104,21 @@ case "$1" in
         ;;
     # 重启
     restart)
+        [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
+        echo stopped > "${TMP_PATH}/service.state"
         log "i" "restart >>>"
         stop  
         start      
+        echo running > "${TMP_PATH}/service.state"
         log "i" "<<< restart"
+        ;;
+    # 受控重载(配置指纹变化时由 watchdog 调用): 重读配置后重启服务，不写 stopped、不清 tmp
+    reload)
+        log "i" "reload >>>"
+        source "/data/adb/modules/SAM/setting.conf"
+        [ -z "${HOST_METHOD}" ] && HOST_METHOD="dns"
+        stop
+        start
+        log "i" "<<< reload"
         ;;
 esac

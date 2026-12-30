@@ -164,3 +164,88 @@ sanitize_config(){
     fi
     return 0
 }
+
+# ===== 守护自愈基础设施 =====
+# 判断命令是否存在
+has_cmd(){
+    command -v "${1}" > /dev/null 2>&1
+}
+
+# 只写日志文件，不输出到 stdout(供 WebUI 调用的脚本使用)
+log_file(){
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ${1}" >> "${LOG_FILE}" 2> /dev/null
+}
+
+# 记录服务生命周期事件，供自动停止排查
+record_service_event(){
+    log_file "[SERVICE-EVENT] ${1}"
+}
+
+# 把进程从当前会话/进程组剥离: setsid 优先，回退 nohup
+detach_exec(){
+    if has_cmd setsid; then
+        setsid "$@" &
+    elif has_cmd nohup; then
+        nohup "$@" &
+    else
+        "$@" &
+    fi
+}
+
+# 保护进程不被 LMKD/OOM killer 回收
+protect_process(){
+    for protect_pid in ${1}; do
+        [ -n "${protect_pid}" ] || continue
+        [ -w "/proc/${protect_pid}/oom_score_adj" ] || continue
+        echo -1000 > "/proc/${protect_pid}/oom_score_adj" 2> /dev/null
+        protect_cgroup "${protect_pid}"
+    done
+}
+
+# 把进程迁出调用方 cgroup(best-effort): 整组清理时不被连带 SIGKILL
+protect_cgroup(){
+    pc_pid="${1}"
+    [ -f "/proc/${pc_pid}/cgroup" ] || return 0
+    pc_current=$(sed -n 's/^0:://p' "/proc/${pc_pid}/cgroup" 2> /dev/null)
+    case "${pc_current}" in
+        /system|/system/*) return 0 ;;
+    esac
+    for pc_target in /sys/fs/cgroup/system/cgroup.procs /sys/fs/cgroup/cgroup.procs; do
+        [ -w "${pc_target}" ] || continue
+        if echo "${pc_pid}" > "${pc_target}" 2> /dev/null; then
+            log_file "cgroup: pid=${pc_pid} ${pc_current:-未知} -> ${pc_target%/*}"
+            return 0
+        fi
+    done
+    log_file "cgroup: pid=${pc_pid} 仍在 ${pc_current:-未知}(迁出失败)"
+    return 0
+}
+
+# 统一目录锁: 锁目录内记录持有者 PID，只有持有者已死才允许接管
+sam_lock_acquire(){
+    sam_lock_name="${1}"
+    sam_lock_timeout="${2:-30}"
+    sam_lock_dir="${TMP_PATH}/.${sam_lock_name}.lock"
+    mkdir -p "${TMP_PATH}" 2> /dev/null
+    sam_lock_try=0
+    while ! mkdir "${sam_lock_dir}" 2> /dev/null; do
+        sam_lock_pid=$(cat "${sam_lock_dir}/pid" 2> /dev/null)
+        if [ -n "${sam_lock_pid}" ] && ! kill -0 "${sam_lock_pid}" 2> /dev/null; then
+            rm -rf "${sam_lock_dir}" 2> /dev/null
+            continue
+        fi
+        sam_lock_try=$((sam_lock_try + 1))
+        [ ${sam_lock_try} -ge ${sam_lock_timeout} ] && return 1
+        sleep 1
+    done
+    printf '%s\n' "$$" > "${sam_lock_dir}/pid" 2> /dev/null
+    return 0
+}
+
+sam_lock_release(){
+    sam_release_name="${1}"
+    sam_release_dir="${TMP_PATH}/.${sam_release_name}.lock"
+    sam_release_pid=$(cat "${sam_release_dir}/pid" 2> /dev/null)
+    [ "${sam_release_pid}" = "$$" ] && rm -rf "${sam_release_dir}" 2> /dev/null
+    return 0
+}
