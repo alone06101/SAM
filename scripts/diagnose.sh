@@ -41,6 +41,7 @@ cfg(){ grep -m1 "^${1}=" "${SETTING}" 2>/dev/null | cut -d= -f2-; }
 # 自动停止结论(纯函数，供测试抽取；不依赖外部命令)
 # 参数: state services_down watchdog_dead heartbeat_age boot_state
 #       start_fail kill_evidence wifi_stops peer_alive
+#       down_names(缺失服务名, 空格分隔) sub_url(setting.conf 的 SUB_URL 原值)
 diag_conclusion(){
     d_state="${1}"
     d_down="${2}"
@@ -51,6 +52,8 @@ diag_conclusion(){
     d_kill="${7}"
     d_wifi="${8}"
     d_peer="${9}"
+    d_down_names="${10:-}"
+    d_sub_url="${11:-}"
 
     if [ "${d_start_fail:-0}" -gt 0 ] && [ -z "${d_kill}" ]; then
         echo "  倾向启动失败/自行退出(不是被系统杀)：module.log 有 ${d_start_fail} 次服务启动失败记录。"
@@ -88,7 +91,26 @@ diag_conclusion(){
             echo "  服务处于停止状态(${d_state})：模块主动停止（手动/保存配置/卸载/重启流程），不是被系统杀。"
         fi
     elif [ "${d_state}" = "running" ] && [ "${d_down}" -gt 0 ] && [ "${d_watchdog_dead}" -eq 0 ]; then
-        echo "  守护(watchdog)仍在运行，但有 ${d_down} 个已启用服务进程缺失：守护循环会按配置补齐启动。"
+        # 缺失服务名与 mihomo 是否真的可补: mihomo 没填订阅地址时守护每轮重试都失败，
+        # 只说"会按配置补齐启动"会让用户一直等一个永远不会起来的结果
+        d_names=$(echo "${d_down_names}" | tr -s ' ' | sed 's/^ //; s/ $//')
+        d_nosub=0
+        case " ${d_names} " in
+            *" mihomo "*)
+                case "${d_sub_url}" in
+                    ''|'()') d_nosub=1 ;;
+                esac
+                ;;
+        esac
+        if [ "${d_nosub}" -eq 1 ] && [ "${d_down}" -gt 1 ]; then
+            echo "  守护(watchdog)仍在运行，但缺失 ${d_down} 个已启用服务(${d_names})：其中 mihomo 未填写订阅地址(SUB_URL 为空)守护补不上，其余会按配置补齐。"
+        elif [ "${d_nosub}" -eq 1 ]; then
+            echo "  守护(watchdog)仍在运行，但 mihomo 已启用却未填写订阅地址(SUB_URL 为空)：守护每轮重试都起不来，补不上；到 WebUI 设置页填订阅并保存后会自动拉起。"
+        elif [ -n "${d_names}" ]; then
+            echo "  守护(watchdog)仍在运行，但有 ${d_down} 个已启用服务进程缺失(${d_names})：守护循环会按配置补齐启动。"
+        else
+            echo "  守护(watchdog)仍在运行，但有 ${d_down} 个已启用服务进程缺失：守护循环会按配置补齐启动。"
+        fi
         echo "  下一步：看 tmp/<服务>.out 与 module.log 里该服务的启动失败原因(常见：未填订阅地址、配置校验不过、端口占用)。"
     elif [ "${d_state}" = "running" ] && [ "${d_watchdog_dead}" -eq 1 ]; then
         echo "  watchdog 未运行：服务已失去守护（当前是否在运行见上面的进程列表）。"
@@ -142,6 +164,7 @@ analyze_auto_stop(){
     [ -n "${uptime_sec}" ] && kv "系统已运行" "${uptime_sec}s"
 
     services_down=0
+    services_down_names=""
     watchdog_dead=0
     for service_name in smartdns AdGuardHome mihomo watchdog.sh; do
         service_pid=$(pidof "${service_name}" 2>/dev/null)
@@ -157,6 +180,7 @@ analyze_auto_stop(){
                 watchdog_dead=1
             else
                 services_down=$((services_down + 1))
+                services_down_names="${services_down_names} ${service_name}"
             fi
         fi
     done
@@ -256,7 +280,8 @@ analyze_auto_stop(){
     # 历史 stop requested 次数判成模块主动停止（用户报告的实际误判）
     diag_conclusion "${service_state:-}" "${services_down}" "${watchdog_dead}" \
         "${heartbeat_age:-}" "${boot_state}" "${start_fail_total}" \
-        "${kill_evidence}" "${wifi_stops:-0}" "${peer_alive:-0}"
+        "${kill_evidence}" "${wifi_stops:-0}" "${peer_alive:-0}" \
+        "${services_down_names}" "$(cfg SUB_URL)"
 
     # 只出现厂商的 handleLmkdMessage 而没有任何进程级击杀记录时，明确说明
     # 它不算证据，避免下次又按"被系统杀"去调后台策略
@@ -294,6 +319,7 @@ diag_view(){
     fi
 
     v_down=0
+    v_down_names=""
     v_disabled=0
     v_watchdog_dead=0
     for v_service in smartdns AdGuardHome mihomo watchdog.sh; do
@@ -320,6 +346,7 @@ diag_view(){
                 v_disabled=$((v_disabled + 1))
             else
                 v_down=$((v_down + 1))
+                v_down_names="${v_down_names} ${v_service}"
             fi
         fi
     done
@@ -354,7 +381,8 @@ diag_view(){
     done
 
     v_conclusion=$(diag_conclusion "${v_state:-}" "${v_down}" "${v_watchdog_dead}" \
-        "${v_age:-}" "${v_boot}" "${v_start_fail}" "${v_kill}" "${v_wifi_stops}" "${v_peer}" | head -n 1 | sed 's/^ *//')
+        "${v_age:-}" "${v_boot}" "${v_start_fail}" "${v_kill}" "${v_wifi_stops}" "${v_peer}" \
+        "${v_down_names}" "$(cfg SUB_URL)" | head -n 1 | sed 's/^ *//')
 
     v6_count(){
         ip6tables -w 100 -t filter -L BLOCK_IPV6_DNS -v -n 2>/dev/null | \

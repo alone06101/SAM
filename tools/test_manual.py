@@ -8,6 +8,7 @@
   4. 静态: webui.sh 转发 manual/aghreset，pack required 登记三份新脚本
   5. 动态: 沙盒 manual.sh 无参数/未知子命令/status/install 缺参/install 不存在 zip
   6. 动态: 沙盒 run.sh 已是 root 直通、缺参报用法、--args-file 不存在报错
+  8. 动态: customize.sh modify_setting 对 28 键全链替换后保持整份行数并保留 HOST_METHOD/SUB_URL
   7. 静态: uninstall.sh 上游对齐(now 入口/备份/ad 恢复/残留清理)、WebUI 维护卡 manual 按钮、desc 事件行带结论
 """
 import os
@@ -142,6 +143,30 @@ try:
     run_bad = subprocess.run([shell(), run_sh, '--args-file', '/tmp/no-such-sam-args'],
                              capture_output=True, text=True, timeout=60)
     check('run.sh args-file 不存在报错', run_bad.returncode != 0 and '参数文件不存在' in run_bad.stdout + run_bad.stderr)
+    # customize.sh modify_setting 回归: 旧实现未锚定 `^键=`, HOST_METHOD 命中注释+赋值两行,
+    # line_number 变成两行号, sed 表达式裂开, 129 行 setting.conf 被压成一行
+    func = subprocess.run(['sed', '-n', '/^modify_setting()/,/^}/p', 'customize.sh'],
+                          cwd=str(REPO), capture_output=True, text=True, timeout=60).stdout
+    check('customize.sh 可抽取 modify_setting', 'grep -m1 "^${3}="' in func, func[:200])
+    check('customize.sh modify_setting 行号缺失即返回',
+          "''|*[!0-9]*) return 0" in func, func[-200:])
+    check('customize.sh modify_setting 用 awk 整行替换', "NR==ln {print val; next}" in func)
+    conf_lines = (REPO / 'setting.conf').read_text(encoding='utf-8').splitlines()
+    keys = [l.split('=', 1)[0] for l in conf_lines
+            if l and not l.startswith('#') and '=' in l and l.split('=', 1)[0].isupper()]
+    driver = func + '\nout_content=$(cat setting.conf)\nold_content=$(cat setting.conf)\n' + \
+        ''.join(f'modify_setting "${{old_content}}" "${{out_content}}" "{k}"\n' for k in keys) + \
+        'echo "${out_content}" | wc -l\necho "${out_content}" | grep -E \'^(HOST_METHOD|SUB_URL|MIHOMO_DNS_PORT)=\'\n'
+    drv = pathlib.Path('/tmp/sam_modify_driver.sh')
+    drv.write_text(driver, encoding='utf-8')
+    mr = subprocess.run([shell(), str(drv)], cwd=str(REPO), capture_output=True,
+                        text=True, timeout=60)
+    want_lines = [str(len(conf_lines))]
+    check('customize.sh modify_setting 保持整份配置行数',
+          mr.stdout.splitlines()[:1] == want_lines, f'got={mr.stdout.splitlines()[:1]} want={want_lines} {mr.stderr[-200:]}')
+    check('customize.sh modify_setting 保留 HOST_METHOD 与 SUB_URL',
+          'HOST_METHOD=dns' in mr.stdout and 'SUB_URL=()' in mr.stdout, mr.stdout[-300:])
+
 finally:
     if SANDBOX.exists():
         shutil.rmtree(SANDBOX)

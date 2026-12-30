@@ -130,6 +130,10 @@ check('main.js 勾选联动', 'function bindReportFilter(' in js_src)
 check('main.js key 过滤参数', '40 key' in js_src)
 check('desc.sh 缺失时刷新诊断缓存', 'desc_diag_out=$(sh "${SCRIPTS_PATH}/diagnose.sh" --view 2>/dev/null)' in desc_src)
 check('desc.sh 从 --view 输出提取 conclusion', "sed -n 's/^conclusion=//p'" in desc_src)
+check('diagnose.sh 记录缺失服务名', 'v_down_names="${v_down_names} ${v_service}"' in diag_src)
+check('diagnose.sh --view 传缺失名与 SUB_URL',
+      '"${v_down_names}" "$(cfg SUB_URL)"' in diag_src)
+check('diagnose.sh 结论区分 mihomo 未填订阅', '未填写订阅地址(SUB_URL 为空)' in diag_src and 'd_nosub' in diag_src)
 check('desc.sh 异常标记带缺失服务名', 'down_services=' in desc_src and 'down=${down_services}' in desc_src)
 check('desc.sh 存活时清 desc 缺失标记',
       'rm -f "${TMP_PATH}/service.abnormal"' in desc_src and 'grep -q "desc-watchdog-missing"' in desc_src)
@@ -173,6 +177,27 @@ try:
         check(f'--view 输出 {key}', key in kv, res.stdout[-300:])
     check('--view 不打印全量报告', 'SAM 诊断报告' not in res.stdout)
     check('--view conclusion 非空', bool(kv.get('conclusion')), res.stdout[-300:])
+    # diag_conclusion 纯函数直跑: mihomo 缺 + SUB_URL 空 必须点明补不上
+    cfunc = subprocess.run(['sed', '-n', '/^diag_conclusion()/,/^}/p', 'scripts/diagnose.sh'],
+                           cwd=str(REPO), capture_output=True, text=True, timeout=60).stdout
+    check('可抽取 diag_conclusion 纯函数', 'd_nosub' in cfunc and 'd_down_names' in cfunc, cfunc[:200])
+    cdrv = pathlib.Path('/tmp/sam_diag_conclusion_driver.sh')
+    cdrv.write_text(cfunc + '\n'
+        'diag_conclusion running 1 0 3 same 0 "" 0 1 " mihomo" "()" | head -n 1\n'
+        'diag_conclusion running 1 0 3 same 0 "" 0 1 " mihomo" \'(\"https://x\")\' | head -n 1\n'
+        'diag_conclusion running 2 0 3 same 0 "" 0 1 " smartdns mihomo" "()" | head -n 1\n'
+        'diag_conclusion running 1 0 3 same 0 "" 0 1 "" "" | head -n 1\n',
+        encoding='utf-8')
+    cr = subprocess.run([shell(), str(cdrv)], capture_output=True, text=True, timeout=60)
+    clines = cr.stdout.splitlines()
+    check('结论: mihomo 缺且 SUB_URL 空点明未填订阅',
+          len(clines) > 0 and '未填写订阅地址' in clines[0], cr.stdout[-300:])
+    check('结论: SUB_URL 非空回落补齐文案',
+          len(clines) > 1 and '守护循环会按配置补齐启动' in clines[1], cr.stdout[-300:])
+    check('结论: 多服务缺失时点出 mihomo 补不上',
+          len(clines) > 2 and '其中 mihomo 未填写订阅地址' in clines[2], cr.stdout[-300:])
+    check('结论: 无缺失名时保持原句',
+          len(clines) > 3 and '守护循环会按配置补齐启动' in clines[3], cr.stdout[-300:])
     check('--view state 有值', bool(kv.get('state')), res.stdout[-300:])
     check('--view v6_block 是数字', (kv.get('v6_block') or '').isdigit(), res.stdout[-300:])
     check('--view watch_sec 默认 0', kv.get('watch_sec') == '0', res.stdout[-300:])

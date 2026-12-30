@@ -32,15 +32,28 @@ out_content=$(cat "${MODPATH}/setting.conf")
 old_content=$(cat "${MODULE_PATH}/setting.conf")
 
 # 修改设置
+# 只认行首 `键=` 赋值行: 注释里出现同名键(如 "# true 时默认走 HOST_METHOD=dns")不算旧值，
+# 也不算行号。曾经未锚定时 HOST_METHOD 命中 注释+赋值 两行，line_number 变成
+# "59\n65"，`sed "${line_number}c ${old_value}"` 被拆成多条命令，整份 setting.conf
+# 被压成最后一步那一行(只剩 SMARTDNS_DUALSTACK=true)，订阅/端口/开关全部丢。
+# 行号取不到时直接 return，绝不让 sed 在空地址下把整文件替换成一行。
 modify_setting(){
-    # 旧值
-    old_value=$(echo "${1}" | grep -v "示例" | grep ${3})
+    # 旧值(只取第一处赋值行)
+    old_value=$(echo "${1}" | grep -m1 "^${3}=")
     # 判断内容为空则返回
     [ -z "${old_value}" ] && return 0
-    # 替换行
-    line_number=$(echo "${2}" | sed "/示例:/c \#" | sed -n "/${3}/=")
-    # 替换
-    out_content=$(echo "${2}" | sed "${line_number}c ${old_value}")
+    # 替换行(只取第一处赋值行号，必须单个纯数字)
+    line_number=$(echo "${2}" | grep -n "^${3}=" | head -n 1 | cut -d: -f1)
+    case "${line_number}" in
+        ''|*[!0-9]*) return 0 ;;
+    esac
+    # 替换: 优先 awk(值里带 & | / 也不会破坏替换)，缺 awk 时用转义后的 sed
+    if command -v awk >/dev/null 2>&1; then
+        out_content=$(echo "${2}" | awk -v ln="${line_number}" -v val="${old_value}" 'NR==ln {print val; next} {print}')
+    else
+        esc_value=$(echo "${old_value}" | sed 's/[\/&]/\\&/g')
+        out_content=$(echo "${2}" | sed "${line_number}s/.*/${esc_value}/")
+    fi
 }
 
 # 更新设置

@@ -1,3 +1,9 @@
+# 2026.09.07.14
+## 修复: 安装时 setting.conf 被压成一行 / 缺失服务结论点明原因
+- `customize.sh` `modify_setting`: 旧实现未锚定 `^键=`，`HOST_METHOD` 同时命中注释行 `# true 时默认走 HOST_METHOD=dns` 与赋值行，`line_number` 变成两行号，`sed "${line_number}c ..."` 被拆成多条命令，129 行 `setting.conf` 安装后被压成最后一步那行（只剩 `SMARTDNS_DUALSTACK=true`），订阅/端口/开关全部丢；现改为 `grep -m1 "^键="` 取值、`grep -n "^键=" | head -n 1 | cut -d: -f1` 取单个行号、行号缺失直接 return、awk 整行替换（缺 awk 回退转义 sed）
+- `scripts/diagnose.sh`: `diag_conclusion` 增第 10 参（缺失服务名）与第 11 参（`SUB_URL` 原值）。running + 守护存活 + 缺失时：若缺 mihomo 且 `SUB_URL` 为空/`()`，第一行结论直接写「mihomo 已启用却未填写订阅地址(SUB_URL 为空)：守护每轮重试都起不来，补不上」；多服务缺失写「其中 mihomo 未填写订阅地址」，其余情形结论带上缺失服务名；`--view` 与 `auto-stop` 结论同步
+- 回归: `tools/test_manual.py` 加 customize `modify_setting` 全键链动态回归（行数不变 + `HOST_METHOD`/`SUB_URL` 保留）；`tools/test_diag_view.py` 加 `diag_conclusion` 四档纯函数断言
+
 # 2026.09.07.13
 ## 守护缺失事件与维护快捷入口
 - `scripts/update/desc.sh`: 守护缺失事件行带诊断结论 —— 先落 `service.abnormal` 再跑 `diagnose.sh --view` 取 `conclusion=`，写入 `[SERVICE-EVENT] desc: watchdog missing down=<缺失服务> conclusion=<带前缀结论>`；取不到结论时退回 `desc: watchdog missing down=<缺失服务>`
