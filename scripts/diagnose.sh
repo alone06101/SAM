@@ -9,6 +9,8 @@
 #   sh /data/adb/modules/SAM/scripts/diagnose.sh
 #   sh /data/adb/modules/SAM/scripts/diagnose.sh --watch 15   # 采样 15 秒看 v6 阻断增量
 #   sh /data/adb/modules/SAM/scripts/diagnose.sh --auto-stop  # 只分析服务自动停止
+#   sh /data/adb/modules/SAM/scripts/diagnose.sh --view       # 轻量结论(key=value)，供 WebUI 监控页
+#   sh /data/adb/modules/SAM/scripts/diagnose.sh --view 15    # 同上并采样 15s 的 IPv6 阻断增量
 #
 # WebUI 工具页「一键诊断 / 自动停止分析」同样调用本脚本。
 
@@ -22,8 +24,13 @@ SETTING="${MODULE_PATH}/setting.conf"
 
 WATCH_SEC=0
 AUTO_STOP_ONLY=0
+VIEW_MODE=0
+VIEW_WATCH_SEC=0
 [ "${1}" = "--watch" ] && WATCH_SEC="${2:-15}"
 [ "${1}" = "--auto-stop" ] && AUTO_STOP_ONLY=1
+[ "${1}" = "--view" ] && VIEW_MODE=1
+[ "${1}" = "--view" ] && [ -n "${2}" ] && VIEW_WATCH_SEC="${2}"
+case "${VIEW_WATCH_SEC}" in ''|*[!0-9]*) VIEW_WATCH_SEC=0 ;; esac
 
 sep(){ echo "──────────────────────────────────────────"; }
 sec(){ echo ""; sep; echo "## ${1}"; sep; }
@@ -258,6 +265,99 @@ analyze_auto_stop(){
     rm -f "${event_log}" 2>/dev/null
 }
 
+# 轻量结论视图(供 WebUI 监控页消费，不打印全量报告)
+# 输出 key=value 每行一项: state/services_down/watchdog_dead/heartbeat_age/
+#   boot_state/start_fail/wifi_stops/peer_alive/v6_block/v6_delta/watch_sec/conclusion
+diag_view(){
+    v_state=$(cat "${TMP_PATH}/service.state" 2>/dev/null)
+    v_heartbeat=$(cat "${TMP_PATH}/watchdog.heartbeat" 2>/dev/null)
+    if [ -n "${v_heartbeat}" ]; then
+        v_age=$(( $(date +%s) - v_heartbeat ))
+    else
+        v_age="unknown"
+    fi
+
+    v_boot_saved=$(cat "${TMP_PATH}/boot.count" 2>/dev/null)
+    v_boot_now=$(settings get global boot_count 2>/dev/null)
+    case "${v_boot_saved}" in ''|null|*[!0-9]*) v_boot_saved="" ;; esac
+    case "${v_boot_now}" in ''|null|*[!0-9]*) v_boot_now="" ;; esac
+    if [ -z "${v_boot_saved}" ] || [ -z "${v_boot_now}" ]; then
+        v_boot="unknown"
+    elif [ "${v_boot_saved}" != "${v_boot_now}" ]; then
+        v_boot="changed"
+    else
+        v_boot="same"
+    fi
+
+    v_down=0
+    v_watchdog_dead=0
+    for v_service in smartdns AdGuardHome mihomo watchdog.sh; do
+        v_pid=$(pidof "${v_service}" 2>/dev/null)
+        [ -z "${v_pid}" ] && v_pid=$(pgrep -f "${v_service}" 2>/dev/null | head -n 1)
+        if [ -z "${v_pid}" ]; then
+            if [ "${v_service}" = "watchdog.sh" ]; then
+                v_watchdog_dead=1
+            else
+                v_down=$((v_down + 1))
+            fi
+        fi
+    done
+
+    v_peer=0
+    for v_peer_name in crond inotifyd wifi.monitor supervisor; do
+        v_peer_pid=$(pidof "${v_peer_name}" 2>/dev/null)
+        [ -z "${v_peer_pid}" ] && v_peer_pid=$(pgrep -f "${v_peer_name}" 2>/dev/null | head -n 1)
+        [ -n "${v_peer_pid}" ] && v_peer=1
+    done
+
+    v_start_fail=0
+    for v_bin in smartdns AdGuardHome mihomo; do
+        v_count=$(grep -c "${v_bin} 启动失败" "${TMP_PATH}/module.log" 2>/dev/null)
+        v_count=${v_count:-0}
+        [ "${v_count}" -gt 0 ] && v_start_fail=$((v_start_fail + v_count))
+    done
+
+    v_wifi_stops=$(cat "${TMP_PATH}/module.log" "${TMP_PATH}/module.log.1" "${TMP_PATH}/module.log.boot.1" 2>/dev/null | grep -c "stopped-by-wifi")
+    v_wifi_stops=${v_wifi_stops:-0}
+
+    v_kill=""
+    for v_snap in "${TMP_PATH}"/auto-stop.*.log; do
+        [ -f "${v_snap}" ] || continue
+        v_snap_kill=$(grep -icE "lowmemorykiller|oom-kill|killinfo|Kill process|Force stopping .*(smartdns|AdGuardHome|mihomo)|ActivityManager.*(smartdns|AdGuardHome|mihomo)" "${v_snap}" 2>/dev/null)
+        [ "${v_snap_kill:-0}" -gt 0 ] && v_kill=1
+    done
+
+    v_conclusion=$(diag_conclusion "${v_state:-}" "${v_down}" "${v_watchdog_dead}" \
+        "${v_age:-}" "${v_boot}" "${v_start_fail}" "${v_kill}" "${v_wifi_stops}" "${v_peer}" | head -n 1 | sed 's/^ *//')
+
+    v6_count(){
+        ip6tables -w 100 -t filter -L BLOCK_IPV6_DNS -v -n 2>/dev/null | \
+            awk '/udp/ && (/DROP/ || /REJECT/) {sum += $1} END {print sum + 0}'
+    }
+    v_v6=$(v6_count)
+    v_v6=${v_v6:-0}
+    v_delta=0
+    if [ "${VIEW_WATCH_SEC}" -gt 0 ]; then
+        sleep "${VIEW_WATCH_SEC}"
+        v_after=$(v6_count)
+        v_after=${v_after:-0}
+        v_delta=$(( v_after - v_v6 ))
+    fi
+
+    echo "state=${v_state:-unknown}"
+    echo "services_down=${v_down}"
+    echo "watchdog_dead=${v_watchdog_dead}"
+    echo "heartbeat_age=${v_age}"
+    echo "boot_state=${v_boot}"
+    echo "start_fail=${v_start_fail}"
+    echo "wifi_stops=${v_wifi_stops}"
+    echo "peer_alive=${v_peer}"
+    echo "v6_block=${v_v6}"
+    echo "v6_delta=${v_delta}"
+    echo "watch_sec=${VIEW_WATCH_SEC}"
+    echo "conclusion=${v_conclusion}"
+}
+
 # ── 0. 运行身份门禁 ─────────────────────────────────────
 # 非 root 时 iptables / dumpsys / pidof / 模块目录全部不可访问，
 # 会得到一整篇「Permission denied + 未运行 + 缺失」的假结论，比不跑更浪费时间。
@@ -274,6 +374,11 @@ if [ "$(id -u)" != "0" ]; then
     echo "      su -c \"sh $0\""
     echo "    临时 root 且没有 su 命令时，改用 WebUI「工具 → 一键诊断」。"
     exit 1
+fi
+
+if [ "${VIEW_MODE}" -eq 1 ]; then
+    diag_view
+    exit 0
 fi
 
 if [ ${AUTO_STOP_ONLY} -eq 1 ]; then

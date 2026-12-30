@@ -43,52 +43,56 @@ jobs:
       - name: WebUI JavaScript 语法检查
         run: node --check webroot/js/main.js && node --check webroot/js/kernelsu.js
 
-      # --- 16 套回归 ---
-      - name: 1/16 打包器门禁
+      # --- 17 套回归 ---
+      - name: 1/17 打包器门禁
         run: python tools/test_pack_gate.py
 
-      - name: 2/16 版本同步回归
+      - name: 2/17 版本同步回归
         run: python tools/test_version_sync.py
 
-      - name: 3/16 监听地址收敛回归
+      - name: 3/17 监听地址收敛回归
         run: python tools/test_listen_scope.py
 
-      - name: 4/16 SmartDNS 参数回归
+      - name: 4/17 SmartDNS 参数回归
         run: python tools/test_smartdns_params.py
 
-      - name: 5/16 Hosts DNS 重写回归
+      - name: 5/17 Hosts DNS 重写回归
         run: python tools/test_hosts_dns.py
 
-      - name: 6/16 叠挂卸载回归
+      - name: 6/17 叠挂卸载回归
         run: python tools/test_umount_layers.py
 
-      - name: 7/16 watchdog 逻辑回归
+      - name: 7/17 watchdog 逻辑回归
         run: python tools/test_watchdog_logic.py
 
-      - name: 8/16 日志轮转回归
+      - name: 8/17 日志轮转回归
         run: python tools/test_log_rotate.py
 
-      - name: 9/16 supervisor/initrc 回归
+      - name: 9/17 supervisor/initrc 回归
         run: python tools/test_supervisor.py
 
-      - name: 10/16 WebUI 监控页回归
+      - name: 10/17 WebUI 监控页回归
         run: python tools/test_webui_monitor.py
 
-      - name: 11/16 service.sh 生命周期回归
+      - name: 11/17 service.sh 生命周期回归
         run: python tools/test_service_lifecycle.py
 
-      - name: 12/16 锁与 detach 回归
+      - name: 12/17 锁与 detach 回归
         run: python tools/test_lock_detach.py
 
-      - name: 13/16 WebUI 异步/监控回归
+      - name: 13/17 WebUI 异步/监控回归
         run: node --test tools/test_webui_async.cjs
 
-      - name: 14/16 配置键五处一致性回归
+      - name: 14/17 配置键五处一致性回归
         run: python tools/test_setting_keys.py
 
-      - name: 15/16 配置读写与备份恢复回归
+      - name: 15/17 配置读写与备份恢复回归
         run: python tools/test_config_api.py
 
       # diagnose.sh 要求 uid=0(非 root 会直接判无效并退出)，CI 用 sudo 跑
-      - name: 16/16 只读诊断与一键取证回归
+      - name: 16/17 只读诊断与一键取证回归
         run: sudo env "PATH=$PATH" python tools/test_diagnose.py
+
+      # 监控页诊断结论(diagnose.sh --view 同样只有 uid=0 才有有效结论)
+      - name: 17/17 监控页诊断结论回归
+        run: sudo env "PATH=$PATH" python tools/test_diag_view.py

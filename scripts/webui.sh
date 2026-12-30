@@ -164,6 +164,10 @@ case "$1" in
         shift
         sh "${SCRIPTS_PATH}/collect.sh" "$@"
         ;;
+    diagview)
+        shift
+        sh "${SCRIPTS_PATH}/diagnose.sh" --view "$@"
+        ;;
     switches)
         get_switch_state
         ;;
@@ -174,7 +178,7 @@ case "$1" in
         kill_monitor ${2}
         ;;
     *)
-        echo "使用: status(服务状态) | service(服务数量) | process(进程数量) | mount(挂载状态) | monitor(监控状态) | pid(监控pid) | start(启动监控) | kill(杀死监控) | setting(配置) | switches(开关) | config(配置读写) | backup(备份恢复) | diagnose(只读诊断) | collect(一键取证)"
+        echo "使用: status(服务状态) | service(服务数量) | process(进程数量) | mount(挂载状态) | monitor(监控状态) | pid(监控pid) | start(启动监控) | kill(杀死监控) | setting(配置) | switches(开关) | config(配置读写) | backup(备份恢复) | diagnose(只读诊断) | collect(一键取证) | diagview(监控页诊断结论)"
         exit 1
         ;;
 esac

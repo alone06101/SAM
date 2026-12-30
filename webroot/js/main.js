@@ -244,6 +244,24 @@ async function monitorControls(text) {
             });
         }
     });
+
+    // 诊断区：刷新结论(不采样) / 采样 15s 看 IPv6 阻断增量
+    const diagViewBtn = document.getElementById("diag-view-action");
+    if (diagViewBtn) {
+        diagViewBtn.addEventListener('click', () => {
+            updateDiagView();
+            updateSwitchState();
+        });
+    }
+    const diagWatchBtn = document.getElementById("diag-watch-action");
+    if (diagWatchBtn) {
+        diagWatchBtn.addEventListener('click', () => {
+            showToast("采样 15 秒，请稍等......");
+            updateDiagView(15);
+        });
+    }
+    updateDiagView();
+    updateSwitchState();
     
 })().catch((err) => 'null')
 
@@ -273,4 +291,23 @@ async function updateSwitchState() {
     box.innerHTML = "直通: " + (map.bypass || "-") +
         " · 局域网: " + (map.lan || "-") +
         " · IPv6DNS: " + (map.block_ipv6_dns || "-");
+}
+
+// 监控页诊断结论: 读取 diagnose.sh --view 的 key=value 输出
+async function updateDiagView(watchSec) {
+    const cbox = document.getElementById("diag-conclusion");
+    const v6box = document.getElementById("diag-v6");
+    if (!cbox && !v6box) return;
+    const suffix = watchSec ? (" " + watchSec) : "";
+    const out = await exec(`su -c "${scripts_path}/webui.sh diagview${suffix}"`);
+    const map = {};
+    (out.stdout || "").split("\n").forEach(line => {
+        const sep = line.indexOf("=");
+        if (sep > 0) map[line.slice(0, sep).trim()] = line.slice(sep + 1).trim();
+    });
+    if (cbox) cbox.textContent = map.conclusion || "未读取到结论";
+    if (v6box) v6box.textContent = "IPv6 DNS 阻断: 累计 " + (map.v6_block || "0") +
+        " · 增量 " + (map.v6_delta || "0") + " (" + (map.watch_sec || "0") + "s)" +
+        " · 心跳 " + (map.heartbeat_age || "-") + "s" +
+        " · 服务停止 " + (map.services_down || "?");
 }
