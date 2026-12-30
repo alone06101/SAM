@@ -35,7 +35,8 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
         'cleanup_full', 'cleanup_boot', 'cleanup_boot_now', 'cleanup_prev_at',
-        'cleanup_prev_count', 'cleanup_same_boot', 'cleanup_names_truncated', 'cleanup_hidden',
+        'cleanup_prev_count', 'cleanup_prev_age', 'cleanup_prev_boot', 'cleanup_prev_same_boot',
+        'cleanup_same_boot', 'cleanup_names_truncated', 'cleanup_hidden',
         'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
 
 
@@ -244,6 +245,14 @@ check('两报告头上次清理带相对时间（刚刚/分钟前/小时前/天�
       '个（距今 ${cl_rel_all}）' in diag_src and 'cl_rel_all="刚刚"' in diag_src
       and '分钟前' in diag_src and '小时前' in diag_src and '天前' in diag_src
       and '个（距今 ${cl_rel}）' in collect_src and 'cl_rel="刚刚"' in collect_src)
+check('watchdog 写 cleanup_prev_boot 并在清前读旧戳',
+      'cleanup_prev_boot=%s' in watchdog_src
+      and 'cs_prev_boot=$(sed -n' in watchdog_src and 'cs_prev_boot="none"' in watchdog_src)
+check('diagnose --view 输出 cleanup_prev_age/prev_boot/prev_same_boot',
+      'cleanup_prev_age=${v_cleanup_prev_age}' in diag_src
+      and 'cleanup_prev_boot=${v_cleanup_prev_boot}' in diag_src
+      and 'cleanup_prev_same_boot=${v_cleanup_prev_same_boot}' in diag_src
+      and 'v_cleanup_prev_age="none"' in diag_src and 'v_cleanup_prev_same_boot=0' in diag_src)
 check('watchdog 写 cleanup_prev_at/cleanup_prev_count',
       'cleanup_prev_at=%s cleanup_prev_count=%s' in watchdog_src
       and 'cs_prev_at=$(sed -n' in watchdog_src and 'cs_prev_at="none"' in watchdog_src)
@@ -430,7 +439,8 @@ try:
     boot_file = SANDBOX / 'tmp' / 'boot.count'
     boot_file.write_text('140\n', encoding='utf-8')
     cl_file.write_text('cleanup_at=1790000000 cleanup_count=8 cleanup_names=a,b,c,d,e,f(+2) '
-                       'cleanup_full=a,b,c,d,e,f,g,h cleanup_boot=140\n', encoding='utf-8')
+                       'cleanup_full=a,b,c,d,e,f,g,h cleanup_boot=140 cleanup_prev_at=1790000000 '
+                       'cleanup_prev_count=5 cleanup_prev_boot=140\n', encoding='utf-8')
     res_clb = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                              capture_output=True, text=True, timeout=120)
     kv_clb = parse(res_clb.stdout)
@@ -441,6 +451,9 @@ try:
           kv_clb.get('cleanup_boot') == '140' and kv_clb.get('cleanup_same_boot') == '1'
           and kv_clb.get('cleanup_boot_now') == '140',
           res_clb.stdout[-300:])
+    check('boot.count 140 时 cleanup_prev_boot=140 判一致且 prev_age 数字',
+          kv_clb.get('cleanup_prev_boot') == '140' and kv_clb.get('cleanup_prev_same_boot') == '1'
+          and (kv_clb.get('cleanup_prev_age') or '').isdigit(), res_clb.stdout[-300:])
     check('--view (+2) → cleanup_names_truncated=1 cleanup_hidden=2',
           kv_clb.get('cleanup_names_truncated') == '1' and kv_clb.get('cleanup_hidden') == '2',
           res_clb.stdout[-300:])
@@ -452,8 +465,13 @@ try:
     check('--view 读 cleanup_prev_at/cleanup_prev_count',
           kv_clp.get('cleanup_prev_at') == '1789999000' and kv_clp.get('cleanup_prev_count') == '5',
           res_clp.stdout[-300:])
+    check('--view cleanup_prev_age 是数字且缺 prev_boot 回落 none/0',
+          (kv_clp.get('cleanup_prev_age') or '').isdigit()
+          and kv_clp.get('cleanup_prev_boot') == 'none'
+          and kv_clp.get('cleanup_prev_same_boot') == '0', res_clp.stdout[-300:])
     cl_file.write_text('cleanup_at=1790000000 cleanup_count=8 cleanup_names=a,b,c,d,e,f(+2) '
-                       'cleanup_full=a,b,c,d,e,f,g,h cleanup_boot=140\n', encoding='utf-8')
+                       'cleanup_full=a,b,c,d,e,f,g,h cleanup_boot=140 cleanup_prev_at=1790000000 '
+                       'cleanup_prev_count=5 cleanup_prev_boot=140\n', encoding='utf-8')
     boot_file.write_text('141\n', encoding='utf-8')
     res_clb2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                               capture_output=True, text=True, timeout=120)
@@ -461,6 +479,9 @@ try:
     check('boot.count 变化后 cleanup_same_boot=0 且 boot_now=141',
           kv_clb2.get('cleanup_boot') == '140' and kv_clb2.get('cleanup_same_boot') == '0'
           and kv_clb2.get('cleanup_boot_now') == '141',
+          res_clb2.stdout[-300:])
+    check('boot.count 141 后 cleanup_prev_boot=140 判不一致',
+          kv_clb2.get('cleanup_prev_boot') == '140' and kv_clb2.get('cleanup_prev_same_boot') == '0',
           res_clb2.stdout[-300:])
     if boot_file.exists():
         boot_file.unlink()

@@ -34,6 +34,12 @@ check('updateServiceStatus 刷新 watchdog', 'updateMonitorStatus("watchdog"' in
 check('updateServiceStatus 刷新 supervisor', 'updateMonitorStatus("supervisor"' in js)
 check('守护/监督按钮点击提示', '无需手动开关' in js)
 
+check('main.js 完整名单按钮文案带项数', '复制完整名单（共 ' in js and 'cleanup_count || "0"' in js)
+check('main.js 上次清理行尾省略项数提示', ' · 省略 ' in js and 'cleanup_names_truncated === "1"' in js)
+check('main.js 上一次清理相对时间与 boot 对照',
+      'cleanup_prev_age' in js and 'cleanup_prev_boot' in js
+      and '（与当前一致）' in js and '（与当前不一致）' in js)
+
 check('webui.sh pid 分支 watchdog', 'pgrep -f "${SCRIPTS_PATH}/watchdog.sh"' in webui)
 check('webui.sh pid 分支 supervisor', 'pgrep -f "${SCRIPTS_PATH}/supervisor.sh"' in webui)
 check('webui.sh start watchdog 分支', 'watchdog" ] && [ -z "${pid}" ]' in webui)

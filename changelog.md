@@ -1,3 +1,10 @@
+# 2026.09.07.31
+## 上一次清理相对时间与开机对照 / 完整名单按钮带项数 / 行尾省略项数提示
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前再读旧戳 `cleanup_prev_boot`（缺/非数字写 none），写戳行追加该键
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_prev_age`（秒，缺/非数字回落 none）、`cleanup_prev_boot`、`cleanup_prev_same_boot`（与当前 tmp/boot.count 相等为 1），`--view` 键 32→35
+- `webroot/js/main.js`：明细拼成「上次: MM-DD HH:MM（距今 X 小时前）/ N 个 · boot=<b>（与当前一致|不一致）」；`#diag-cleanup-copy-full` 文案改「复制完整名单（共 N 项）」；`#diag-cleanup` 行尾在 `cleanup_names_truncated=1` 时追加「 · 省略 N 项」
+- 回归: `test_diag_view.py` `KEYS` 32→35，增 cleanup_prev_age/prev_boot/prev_same_boot 静态与动态断言；`test_stale_tmp.py` 场景 H 增 prev_boot none/140；`test_webui_monitor.py` 增按钮文案、省略提示、上一次对照断言
+
 # 2026.09.07.30
 ## cleanup_prev 上一次清理对照 / 报告头相对时间 / 完整名单按钮按截断隐藏
 - `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前先读旧戳 `cleanup_prev_at`/`cleanup_prev_count`（本轮把 cleanup.stamp 一起清掉也能带上一次），写戳行追加 `cleanup_prev_at=<epoch|none> cleanup_prev_count=<n>`

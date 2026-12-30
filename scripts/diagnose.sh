@@ -444,6 +444,9 @@ diag_view(){
     v_cleanup_full="none"
     v_cleanup_prev_at="none"
     v_cleanup_prev_count="0"
+    v_cleanup_prev_age="none"
+    v_cleanup_prev_boot="none"
+    v_cleanup_prev_same_boot=0
     v_cleanup_boot="none"
     v_cleanup_same_boot=0
     v_cleanup_truncated=0
@@ -461,8 +464,10 @@ diag_view(){
         v_cleanup_boot=$(sed -n 's/.*cleanup_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_prev_at=$(sed -n 's/.*cleanup_prev_at=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_prev_count=$(sed -n 's/.*cleanup_prev_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_prev_boot=$(sed -n 's/.*cleanup_prev_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         case "${v_cleanup_prev_at}" in ''|null) v_cleanup_prev_at="none" ;; esac
         case "${v_cleanup_prev_count}" in ''|*[!0-9]*) v_cleanup_prev_count="0" ;; esac
+        case "${v_cleanup_prev_boot}" in ''|null) v_cleanup_prev_boot="none" ;; esac
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
         [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
@@ -495,12 +500,21 @@ diag_view(){
             v_cleanup_hidden=0
             ;;
     esac
+    # 上一次清理距今秒数与开机对照
+    case "${v_cleanup_prev_at}" in
+        ''|none|*[!0-9]*) v_cleanup_prev_age="none" ;;
+        *) v_cleanup_prev_age=$((v_view_at - v_cleanup_prev_at)); [ ${v_cleanup_prev_age} -lt 0 ] && v_cleanup_prev_age=0 ;;
+    esac
     # 本次开机标记: cleanup_boot 与当前 tmp/boot.count 相等才为 1
     v_boot_file=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
     case "${v_boot_file}" in ''|*[!0-9]*) v_boot_file="none" ;; esac
     case "${v_cleanup_boot}" in
         ''|none|*[!0-9]*) v_cleanup_same_boot=0 ;;
         *) if [ "${v_cleanup_boot}" = "${v_boot_file}" ]; then v_cleanup_same_boot=1; else v_cleanup_same_boot=0; fi ;;
+    esac
+    case "${v_cleanup_prev_boot}" in
+        ''|none|*[!0-9]*) v_cleanup_prev_same_boot=0 ;;
+        *) if [ "${v_cleanup_prev_boot}" = "${v_boot_file}" ]; then v_cleanup_prev_same_boot=1; else v_cleanup_prev_same_boot=0; fi ;;
     esac
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
@@ -527,6 +541,9 @@ cleanup_boot=${v_cleanup_boot}
 cleanup_boot_now=${v_boot_file}
 cleanup_prev_at=${v_cleanup_prev_at}
 cleanup_prev_count=${v_cleanup_prev_count}
+cleanup_prev_age=${v_cleanup_prev_age}
+cleanup_prev_boot=${v_cleanup_prev_boot}
+cleanup_prev_same_boot=${v_cleanup_prev_same_boot}
 cleanup_same_boot=${v_cleanup_same_boot}
 cleanup_names_truncated=${v_cleanup_truncated}
 cleanup_hidden=${v_cleanup_hidden}

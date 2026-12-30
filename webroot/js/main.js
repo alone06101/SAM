@@ -510,8 +510,11 @@ async function updateDiagView(watchSec, fromCache) {
             const cBootText = (map.cleanup_same_boot === "1")
                 ? " · 本次开机"
                 : ((map.cleanup_boot && map.cleanup_boot !== "none") ? " · 上次开机" : "");
+            // 短表省略时在行尾给出省略项数，展开明细能看到完整名单
+            const cTruncText = (map.cleanup_names_truncated === "1")
+                ? " · 省略 " + (map.cleanup_hidden || "0") + " 项" : "";
             cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel +
-                (cRel ? "（距今 " + cRel + "）" : "");
+                (cRel ? "（距今 " + cRel + "）" : "") + cTruncText;
             if (cBootText) {
                 const cBootSpan = document.createElement("span");
                 cBootSpan.className = "old-boot-note";
@@ -533,8 +536,15 @@ async function updateDiagView(watchSec, fromCache) {
                 if (map.cleanup_prev_at && map.cleanup_prev_at !== "none") {
                     const pT = new Date(parseInt(map.cleanup_prev_at, 10) * 1000);
                     const p2 = (n) => String(n).padStart(2, "0");
+                    const pRel = relText(map.cleanup_prev_age);
+                    const pBoot = (map.cleanup_prev_boot && map.cleanup_prev_boot !== "none")
+                        ? " · boot=" + map.cleanup_prev_boot +
+                          (map.cleanup_prev_same_boot === "1" ? "（与当前一致）" : "（与当前不一致）")
+                        : "";
                     prevNote = " · 上次: " + p2(pT.getMonth() + 1) + "-" + p2(pT.getDate()) + " " +
-                        p2(pT.getHours()) + ":" + p2(pT.getMinutes()) + " / " + (map.cleanup_prev_count || "0") + " 个";
+                        p2(pT.getHours()) + ":" + p2(pT.getMinutes()) +
+                        (pRel ? "（距今 " + pRel + "）" : "") +
+                        " / " + (map.cleanup_prev_count || "0") + " 个" + pBoot;
                 }
                 cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames + cHidden +
                     prevNote + " · 原文: " + (map.cleanup_raw || "-") + bootNote;
@@ -549,6 +559,7 @@ async function updateDiagView(watchSec, fromCache) {
             if (cleanCopyFull) {
                 // 没截断时短表就是全量，完整名单按钮与「复制清理原文」重复，直接收起
                 cleanCopyFull.hidden = (map.cleanup_names_truncated !== "1");
+                cleanCopyFull.textContent = "复制完整名单（共 " + (map.cleanup_count || "0") + " 项）";
                 cleanCopyFull.onclick = async (ev) => {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     const fullList = (map.cleanup_full && map.cleanup_full !== "none")

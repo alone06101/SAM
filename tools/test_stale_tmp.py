@@ -42,8 +42,9 @@ wd_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
 check('watchdog.sh 定义 cleanup_stale_tmp 并每轮调用',
       'cleanup_stale_tmp(){' in wd_src and '    cleanup_stale_tmp' in wd_src)
 check('覆盖七个文件', 'for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do' in wd_src)
-check('watchdog.sh 写 cleanup_prev_at/count 并在清前读旧戳',
-      'cleanup_prev_at=%s cleanup_prev_count=%s' in wd_src
+check('watchdog.sh 写 cleanup_prev_at/count/prev_boot 并在清前读旧戳',
+      'cleanup_prev_at=%s cleanup_prev_count=%s cleanup_prev_boot=%s' in wd_src
+      and 'cs_prev_boot=$(sed -n' in wd_src
       and 'cs_prev_at=$(sed -n' in wd_src and 'cs_prev_n=$(sed -n' in wd_src)
 check('watchdog.sh 写 cleanup_boot',
       'cleanup_boot=%s' in wd_src and 'cs_boot=$(cat "${TMP_PATH}/boot.count"' in wd_src)
@@ -205,6 +206,7 @@ try:
     first = cs_h.read_text(encoding='utf-8')
     check('H 首次清理 prev_at=none prev_count=0',
           'cleanup_prev_at=none' in first and 'cleanup_prev_count=0' in first, first.strip())
+    check('H 首次清理 prev_boot=none', 'cleanup_prev_boot=none' in first, first.strip())
     first_at = first.split('cleanup_at=')[1].split()[0]
     mk('backup.stamp', 8, '1790000000\n')
     res, out = run()
@@ -212,6 +214,7 @@ try:
     check('H 第二次 prev_at=上一次 cleanup_at', 'cleanup_prev_at=' + first_at in second, second.strip())
     check('H 第二次 prev_count=上一次 count(1)', 'cleanup_prev_count=1' in second, second.strip())
     check('H 第二次 count=1', 'cleanup_count=1' in second, second.strip())
+    check('H 第二次 prev_boot=上一次 boot(140)', 'cleanup_prev_boot=140' in second, second.strip())
 except Exception as exc:  # noqa: BLE001
     check('动态段无异常', False, repr(exc))
 
