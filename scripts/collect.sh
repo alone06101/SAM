@@ -14,6 +14,7 @@
 #   sh collect.sh last     输出最新一份报告的 path/name/size/mtime(key=value)
 #   sh collect.sh recent 3 输出最近 3 份报告(name|size|mtime)
 #   sh collect.sh head SAM-report-20261230-174057.txt 40  输出报告前 40 行(摘要)
+#   sh collect.sh head SAM-report-20261230-174057.txt 40 key  只看结论/事件/错误/服务状态行
 #
 # 安全:
 #   报告含订阅链接、节点地址、DNS 查询与内网信息，默认只写 root 可读目录；
@@ -250,6 +251,7 @@ list_reports(){
 report_head(){
     pick="${1}"
     lines_max="${2:-40}"
+    filter_mode="${3:-all}"
     case "${lines_max}" in ''|*[!0-9]*) lines_max=40 ;; esac
     [ "${lines_max}" -gt 400 ] && lines_max=400
     case "${pick}" in
@@ -270,6 +272,11 @@ report_head(){
     if [ ! -f "${pick_file}" ]; then
         echo "报告不存在: ${pick}"
         return 1
+    fi
+    # 第三参数 filter=key: 只看关键行(结论/事件/错误/服务状态/守护)，帮手机端快速定位
+    if [ "${filter_mode}" = "key" ]; then
+        grep -E "结论:|SERVICE-EVENT|ERROR|service\.state|service\.abnormal|watchdog|conclusion" "${pick_file}" 2>/dev/null | head -n "${lines_max}"
+        return 0
     fi
     head -n "${lines_max}" "${pick_file}"
 }
@@ -325,7 +332,7 @@ case "${1}" in
         recent_reports "${2:-3}"
         ;;
     head)
-        report_head "${2}" "${3:-40}"
+        report_head "${2}" "${3:-40}" "${4:-all}"
         ;;
     *)
         echo "用法: collect.sh [share|list|last|recent N|head 报告名]"
@@ -334,7 +341,7 @@ case "${1}" in
         echo "  list    列出已有报告"
         echo "  last    输出最新一份报告(path/name/size/mtime key=value)"
         echo "  recent [N]  输出最近 N 份报告(默认 3)，每份一行 name|size|mtime"
-        echo "  head <报告名> [行数]  输出报告前 N 行(默认 40，上限 400)"
+        echo "  head <报告名> [行数] [key]  输出报告前 N 行(默认 40，上限 400)；key=只看关键行"
         exit 1
         ;;
 esac

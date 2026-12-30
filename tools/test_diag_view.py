@@ -15,6 +15,7 @@
  11. 动态: collect.sh recent 3 输出 name|size|mtime 行
  12. 动态: desc.sh 守护缺失时只在 running 态写 SERVICE-EVENT(测试用 SAM_DESC_NO_SPAWN=1 不拉起)，并打 service.abnormal 标记
  13. 动态: collect.sh head <报告名> 输出摘要(默认40行)、拒绝非法名与不存在报告
+ 14. 动态: collect head <报告名> 40 key 只回关键行；desc 缺失时刷新 tmp/diag.view
 """
 import os
 import pathlib
@@ -67,6 +68,7 @@ diag_src = (REPO / 'scripts' / 'diagnose.sh').read_text(encoding='utf-8')
 webui_src = (REPO / 'scripts' / 'webui.sh').read_text(encoding='utf-8')
 html_src = (REPO / 'webroot' / 'index.html').read_text(encoding='utf-8')
 js_src = (REPO / 'webroot' / 'js' / 'main.js').read_text(encoding='utf-8')
+css_src = (REPO / 'webroot' / 'css' / 'styles.css').read_text(encoding='utf-8')
 
 # --- 静态断言 ---
 check('diagnose.sh 解析 --view', 'VIEW_MODE=1' in diag_src)
@@ -118,7 +120,13 @@ check('collect.sh 有 report_head', 'report_head(){' in collect_src)
 check('collect.sh 有 head 分支', '    head)' in collect_src)
 check('collect.sh head 只允许报告名', 'SAM-report-*.txt)' in collect_src)
 check('collect.sh head 拒绝非法名', '非法报告名: ' in collect_src)
-css_src = (REPO / 'webroot' / 'css' / 'styles.css').read_text(encoding='utf-8')
+check('collect.sh head 支持 key 过滤', 'filter_mode' in collect_src and '= "key"' in collect_src)
+check('collect.sh head key 过滤正则', 'grep -E "结论:|SERVICE-EVENT|ERROR' in collect_src)
+check('监控页有关键行勾选', 'id="diag-head-key"' in html_src)
+check('样式含 report-filter', '.report-filter {' in css_src)
+check('main.js 勾选联动', 'function bindReportFilter(' in js_src)
+check('main.js key 过滤参数', '40 key' in js_src)
+check('desc.sh 缺失时刷新诊断缓存', 'diagnose.sh" --view > /dev/null 2>&1' in desc_src)
 check('监控页有摘要 pre', 'id="diag-report-head"' in html_src)
 check('样式含 report-item', '.report-item {' in css_src)
 check('样式含 report-head', '.report-head {' in css_src)
@@ -232,6 +240,17 @@ try:
         head5 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'head', report_name, '5'],
                                capture_output=True, text=True, timeout=120)
         check('collect head 5 输出 <= 5 行', len(head5.stdout.splitlines()) <= 5, head5.stdout[-200:])
+    if recent_lines:
+        report_name = recent_lines[0].split('|')[0]
+        key_head = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'),
+                                   'head', report_name, '40', 'key'],
+                                  capture_output=True, text=True, timeout=120)
+        check('collect head key 退出 0', key_head.returncode == 0, key_head.stderr[-200:])
+        key_lines = key_head.stdout.splitlines()
+        check('collect head key 行数 <= 40', len(key_lines) <= 40, f'lines={len(key_lines)}')
+        pattern = re.compile(r'结论:|SERVICE-EVENT|ERROR|service\.state|service\.abnormal|watchdog|conclusion')
+        check('collect head key 全是关键行', all(pattern.search(l) for l in key_lines),
+              str([l for l in key_lines if not pattern.search(l)])[-200:])
     bad = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'head', '../evil.txt'],
                          capture_output=True, text=True, timeout=120)
     check('collect head 拒绝非法名', bad.returncode != 0 and '非法报告名' in bad.stdout,
@@ -276,6 +295,10 @@ try:
         check('running 态打 service.abnormal 标记',
               abnormal.is_file() and 'desc-watchdog-missing' in abnormal.read_text(encoding='utf-8'),
               abnormal.read_text(encoding='utf-8') if abnormal.is_file() else 'missing')
+        view_cache = SANDBOX / 'tmp' / 'diag.view'
+        check('desc 缺失时刷新 diag.view 缓存',
+              view_cache.is_file() and 'view_at=' in view_cache.read_text(encoding='utf-8'),
+              str(view_cache))
 
     # desc.sh 在沙盒里执行后 module.prop 应带上守护状态段
     desc = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],

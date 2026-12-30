@@ -1,3 +1,10 @@
+# 2026.09.07.10
+## 新增能力
+- `collect.sh head <报告名> [行数] [key]` 第三参数: `key` 时只回关键行(结论/SERVICE-EVENT/ERROR/service.state/service.abnormal/watchdog/conclusion)，手机端一眼定位
+- 监控页摘要框加「只看关键行」勾选: 勾上后重读当前报告带 `40 key`，取消同理；已打开过报告时切换立即重渲染
+- `desc.sh` 守护缺失时同步刷新 `tmp/diag.view` 诊断缓存(调 `diagnose.sh --view`)，WebUI 进页面就能看到这次缺失的结论
+- `tools/test_diag_view.py` 扩展: 断言 key 过滤正则与勾选联动、head key 行全部命中关键行、desc 缺失后缓存刷新
+
 # 2026.09.07.9
 ## 新增能力
 - `collect.sh head <报告名> [行数]` 子命令: 输出报告前 N 行(默认 40、上限 400)；只接受 `SAM-report-*.txt` 且字符集 `[A-Za-z0-9._-]`，其余回「非法报告名」，不存在回「报告不存在」

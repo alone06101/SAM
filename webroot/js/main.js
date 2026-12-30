@@ -276,6 +276,7 @@ async function monitorControls(text) {
     updateDiagView();             // 再实时刷新一次
     updateCollectLast();          // 上次取证报告信息
     updateCollectHistory();       // 报告历史(最近 3 份)
+    bindReportFilter();           // 「只看关键行」勾选联动
     
 })().catch((err) => 'null')
 
@@ -367,14 +368,27 @@ async function updateCollectHistory() {
     });
 }
 
-// 报告摘要: 读 collect.sh head <报告名> 的前 40 行
+// 报告摘要: 读 collect.sh head <报告名> 的前 40 行；勾选「只看关键行」时带 key 过滤
+let lastReportName = "";
 async function showReportHead(name) {
     const pre = document.getElementById("diag-report-head");
     if (!pre) return;
     if (!name) return;
-    pre.textContent = "读取 " + name + " ......";
-    const out = await exec(`su -c "${scripts_path}/webui.sh collect head ${name}"`);
-    pre.textContent = (out.stdout || "").trim() || "无内容";
+    lastReportName = name;
+    const keyBox = document.getElementById("diag-head-key");
+    const keyOnly = keyBox && keyBox.checked;
+    pre.textContent = "读取 " + name + (keyOnly ? "（关键行）" : "") + " ......";
+    const out = await exec(`su -c "${scripts_path}/webui.sh collect head ${name}${keyOnly ? " 40 key" : ""}"`);
+    pre.textContent = (out.stdout || "").trim() || "无匹配内容";
+}
+
+// 勾选「只看关键行」时，如果已经打开过某份报告就立刻按新过滤重读
+function bindReportFilter() {
+    const keyBox = document.getElementById("diag-head-key");
+    if (!keyBox) return;
+    keyBox.addEventListener("change", () => {
+        if (lastReportName) showReportHead(lastReportName);
+    });
 }
 
 // 上次取证报告: 读 collect.sh last 的 path/name/size/mtime
