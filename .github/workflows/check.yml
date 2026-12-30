@@ -89,5 +89,6 @@ jobs:
       - name: 15/16 配置读写与备份恢复回归
         run: python tools/test_config_api.py
 
+      # diagnose.sh 要求 uid=0(非 root 会直接判无效并退出)，CI 用 sudo 跑
       - name: 16/16 只读诊断与一键取证回归
-        run: python tools/test_diagnose.py
+        run: sudo env "PATH=$PATH" python tools/test_diagnose.py

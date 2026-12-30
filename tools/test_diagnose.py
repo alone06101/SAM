@@ -8,6 +8,7 @@
   3. collect.sh 生成 SAM-report-*.txt，内容含 diagnose 全量输出
   4. collect.sh list 能列出报告
 """
+import os
 import pathlib
 import re
 import shutil
@@ -18,6 +19,11 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SANDBOX = pathlib.Path('/data/adb/modules/SAM')
 DEBUG_DIR = pathlib.Path('/data/adb/SAM-debug')
 fails = []
+
+if os.geteuid() != 0:
+    print('[×] diagnose.sh 要求 uid=0 才能得到有效结论(非 root 下 iptables/dumpsys/模块目录全不可访问)，'
+          '请用 sudo 运行本测试')
+    sys.exit(1)
 
 
 def check(name, cond, detail=''):
