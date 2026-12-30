@@ -270,7 +270,7 @@ analyze_auto_stop(){
 
 # 轻量结论视图(供 WebUI 监控页消费，不打印全量报告)
 # 输出 key=value 每行一项: state/services_down/services_disabled/watchdog_dead/heartbeat_age/
-#   boot_state/start_fail/wifi_stops/peer_alive/v6_block/v6_delta/watch_sec/conclusion/view_at
+#   boot_state/start_fail/wifi_stops/peer_alive/v6_block/v6_delta/watch_sec/conclusion/abnormal/view_at
 # 同时把同一份内容落盘到 tmp/diag.view 作为缓存(供 WebUI 先展示上次结论)
 diag_view(){
     v_state=$(cat "${TMP_PATH}/service.state" 2>/dev/null)
@@ -298,7 +298,14 @@ diag_view(){
     v_watchdog_dead=0
     for v_service in smartdns AdGuardHome mihomo watchdog.sh; do
         v_pid=$(pidof "${v_service}" 2>/dev/null)
-        [ -z "${v_pid}" ] && v_pid=$(pgrep -f "${v_service}" 2>/dev/null | head -n 1)
+        if [ -z "${v_pid}" ]; then
+            # 兜底匹配用完整路径，避免 pgrep -f "mihomo" 之类宽匹配把无关命令行算进来
+            if [ "${v_service}" = "watchdog.sh" ]; then
+                v_pid=$(pgrep -f "${MODULE_PATH}/scripts/watchdog.sh" 2>/dev/null | head -n 1)
+            else
+                v_pid=$(pgrep -f "${MODULE_PATH}/bin/${v_service}" 2>/dev/null | head -n 1)
+            fi
+        fi
         if [ -z "${v_pid}" ]; then
             if [ "${v_service}" = "watchdog.sh" ]; then
                 v_watchdog_dead=1
@@ -320,7 +327,12 @@ diag_view(){
     v_peer=0
     for v_peer_name in crond inotifyd wifi.monitor supervisor; do
         v_peer_pid=$(pidof "${v_peer_name}" 2>/dev/null)
-        [ -z "${v_peer_pid}" ] && v_peer_pid=$(pgrep -f "${v_peer_name}" 2>/dev/null | head -n 1)
+        if [ -z "${v_peer_pid}" ]; then
+            case "${v_peer_name}" in
+                crond|inotifyd) : ;;
+                *) v_peer_pid=$(pgrep -f "${MODULE_PATH}/scripts/${v_peer_name}.sh" 2>/dev/null | head -n 1) ;;
+            esac
+        fi
         [ -n "${v_peer_pid}" ] && v_peer=1
     done
 
@@ -358,6 +370,8 @@ diag_view(){
         v_delta=$(( v_after - v_v6 ))
     fi
 
+    v_abnormal=$(head -n 1 "${TMP_PATH}/service.abnormal" 2>/dev/null)
+    [ -z "${v_abnormal}" ] && v_abnormal="none"
     v_view_at=$(date +%s)
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
@@ -372,6 +386,7 @@ v6_block=${v_v6}
 v6_delta=${v_delta}
 watch_sec=${VIEW_WATCH_SEC}
 conclusion=${v_conclusion}
+abnormal=${v_abnormal}
 view_at=${v_view_at}"
     echo "${v_view_out}"
     # 落盘缓存(tmp/diag.view): WebUI 监控页进页面时先显示上次结论，再后台实时刷新

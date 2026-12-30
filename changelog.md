@@ -1,3 +1,11 @@
+# 2026.09.07.11
+## 新增能力
+- 监控页「上次报告」可点: 点击直接调 `collect head` 看那份报告的摘要，样式加下划线点线提示可点
+- `desc.sh` 异常标记带缺失服务名: `service.abnormal` 写成 `desc-watchdog-missing <时间> down=[mihomo]`(无缺服务写 none)
+- `diagnose.sh --view` 多输出 `abnormal=` 键(读 service.abnormal 首行，缺失写 none)，监控页诊断行显示「· 异常: ...」
+- `diag_view` 进程兜底匹配收紧: 服务改匹配 `${MODULE_PATH}/bin/<服务>`、守护改匹配 `${MODULE_PATH}/scripts/watchdog.sh`、wifi.monitor/supervisor 同样走路径，不再用 `pgrep -f mihomo` 这种宽匹配误判
+- `tools/test_diag_view.py` 扩展: abnormal 键、上次报告 data-report 与点击绑定、异常标记 down= 断言
+
 # 2026.09.07.10
 ## 新增能力
 - `collect.sh head <报告名> [行数] [key]` 第三参数: `key` 时只回关键行(结论/SERVICE-EVENT/ERROR/service.state/service.abnormal/watchdog/conclusion)，手机端一眼定位

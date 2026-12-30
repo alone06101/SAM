@@ -358,3 +358,8 @@ body {
     margin-top: 4px;
     opacity: 0.85;
 }
+
+.report-link {
+    cursor: pointer;
+    text-decoration: underline dotted;
+}

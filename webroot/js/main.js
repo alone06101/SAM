@@ -266,6 +266,13 @@ async function monitorControls(text) {
             collectDiagnose();
         });
     }
+    const diagLastBox = document.getElementById("diag-collect-last");
+    if (diagLastBox) {
+        diagLastBox.addEventListener('click', () => {
+            const name = diagLastBox.getAttribute("data-report");
+            if (name) showReportHead(name);
+        });
+    }
     const diagCopyBtn = document.getElementById("diag-copy-action");
     if (diagCopyBtn) {
         diagCopyBtn.addEventListener('click', () => {
@@ -325,11 +332,12 @@ async function updateDiagView(watchSec, fromCache) {
         ? ("[缓存 " + Math.max(0, Math.floor(Date.now() / 1000) - parseInt(map.view_at, 10)) + "s] ")
         : "";
     if (cbox) cbox.textContent = ageText + (map.conclusion || "未读取到结论");
+    const abnormalText = (map.abnormal && map.abnormal !== "none") ? (" · 异常: " + map.abnormal) : "";
     if (v6box) v6box.textContent = "IPv6 DNS 阻断: 累计 " + (map.v6_block || "0") +
         " · 增量 " + (map.v6_delta || "0") + " (" + (map.watch_sec || "0") + "s)" +
         " · 心跳 " + (map.heartbeat_age || "-") + "s" +
         " · 服务停止 " + (map.services_down || "?") +
-        " · 未启用 " + (map.services_disabled || "0");
+        " · 未启用 " + (map.services_disabled || "0") + abnormalText;
 }
 
 // 一键取证: 生成报告并导出到 /sdcard/Download(collect.sh share)
@@ -409,6 +417,7 @@ async function updateCollectLast() {
     box.textContent = "上次报告: " + (map.name || "-") +
         " · " + (map.size || "?") + " 字节" +
         " · " + (map.mtime || "-");
+    box.setAttribute("data-report", map.name || "");
 }
 
 // 复制诊断结论: clipboard 优先，WebView 不支持时退回 execCommand

@@ -16,6 +16,7 @@
  12. 动态: desc.sh 守护缺失时只在 running 态写 SERVICE-EVENT(测试用 SAM_DESC_NO_SPAWN=1 不拉起)，并打 service.abnormal 标记
  13. 动态: collect.sh head <报告名> 输出摘要(默认40行)、拒绝非法名与不存在报告
  14. 动态: collect head <报告名> 40 key 只回关键行；desc 缺失时刷新 tmp/diag.view
+ 15. 动态: desc 缺失时 service.abnormal 带 down=<缺失服务>，--view 输出 abnormal 键
 """
 import os
 import pathlib
@@ -30,7 +31,7 @@ fails = []
 
 KEYS = ('state', 'services_down', 'services_disabled', 'watchdog_dead', 'heartbeat_age',
         'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
-        'v6_delta', 'watch_sec', 'conclusion', 'view_at')
+        'v6_delta', 'watch_sec', 'conclusion', 'abnormal', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -127,6 +128,13 @@ check('样式含 report-filter', '.report-filter {' in css_src)
 check('main.js 勾选联动', 'function bindReportFilter(' in js_src)
 check('main.js key 过滤参数', '40 key' in js_src)
 check('desc.sh 缺失时刷新诊断缓存', 'diagnose.sh" --view > /dev/null 2>&1' in desc_src)
+check('desc.sh 异常标记带缺失服务名', 'down_services=' in desc_src and 'down=${down_services}' in desc_src)
+check('diagnose.sh 输出 abnormal 键', 'v_abnormal=$(head -n 1' in diag_src and 'abnormal=${v_abnormal}' in diag_src)
+check('监控页上次报告可点', 'report-link' in html_src)
+check('样式含 report-link', '.report-link {' in css_src)
+check('main.js 上次报告存 data-report', 'box.setAttribute("data-report"' in js_src)
+check('main.js 上次报告绑定点击', 'diagLastBox.getAttribute("data-report")' in js_src)
+check('main.js 显示异常标记', ' · 异常: ' in js_src)
 check('监控页有摘要 pre', 'id="diag-report-head"' in html_src)
 check('样式含 report-item', '.report-item {' in css_src)
 check('样式含 report-head', '.report-head {' in css_src)
@@ -288,6 +296,9 @@ try:
         desc3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
                                capture_output=True, text=True, timeout=120, env=env)
         check('desc.sh running 态退出 0', desc3.returncode == 0, desc3.stderr[-200:])
+        abnormal_text = (SANDBOX / 'tmp' / 'service.abnormal').read_text(encoding='utf-8') \
+            if (SANDBOX / 'tmp' / 'service.abnormal').is_file() else ''
+        check('异常标记含 down=', 'down=' in abnormal_text, abnormal_text[-200:])
         log_after2 = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''
         check('running 态写 desc 缺失事件',
               'desc: watchdog missing' in log_after2, log_after2[-200:])
