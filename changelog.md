@@ -1,3 +1,13 @@
+# 2026.09.07.3
+## 新增能力
+- 只读诊断 `diagnose.sh`: 模块目录/软链/关键命令/DNS 链路/服务状态/规则/日志一次采集，全程只读不改配置不动 iptables
+- `--auto-stop` 自动停止分析: 输出 service.state、boot_count、watchdog 心跳、各服务 PID/oom_score_adj/cgroup 与结论倾向
+- `--watch <秒>` 采样模式: 观察 IPv6 阻断计数增量
+- 一键取证 `collect.sh`: 同一时刻收集 module.log 三代、tmp 取证文件与 diagnose 全量输出，写入 `/data/adb/SAM-debug/SAM-report-<时间>.txt`，保留最近 10 份，支持 `share` 导出与 `list` 查看
+- `webui.sh diagnose <参数>` / `webui.sh collect <参数>` 转发分支
+- 诊断里的恢复提示指向 `service.sh start`（不再引用未移植的 manual.sh）
+- 新增 `tools/test_diagnose.py`: 沙盒实跑全量诊断 / `--auto-stop` / 报告生成 / 报告列表；CI 增至 16 套
+
 # 2026.09.07.2
 ## 新增能力
 - 配置读写 API `setting_api.sh`: `get` / `set KEY=VALUE...` / `setarr KEY 值...` / `apply` / `cron get|set` / `logview` / `clearlog`，事务写入(任一键非法整体回滚)、写前清洗 BOM/CRLF、写后 mksh 语法自检、只替换目标行保留注释与顺序
