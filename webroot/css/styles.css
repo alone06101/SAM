@@ -385,6 +385,10 @@ body {
     text-decoration: underline dotted;
 }
 
+.sub-tip-actions button[hidden] {
+    display: none;
+}
+
 .old-boot-note {
     color: var(--text-tertiary);
     font-weight: 400;

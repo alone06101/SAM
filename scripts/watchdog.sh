@@ -87,6 +87,11 @@ cleanup_stale_tmp(){
     cs_now=$(date +%s)
     cs_n=0
     cs_names=""
+    # 清前先读旧戳(本轮可能把 cleanup.stamp 自己清掉)，写进新戳做「上一次」对照
+    cs_prev_at=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+    cs_prev_n=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+    case "${cs_prev_at}" in ''|*[!0-9]*) cs_prev_at="none" ;; esac
+    case "${cs_prev_n}" in ''|*[!0-9]*) cs_prev_n="0" ;; esac
     for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do
         cs_path="${TMP_PATH}/${cs_f}"
         [ -f "${cs_path}" ] || continue
@@ -129,7 +134,7 @@ cleanup_stale_tmp(){
         # 记下这次清理发生在哪次开机(boot.count)，监控卡据此打「本次开机」标记
         cs_boot=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
         case "${cs_boot}" in ''|*[!0-9]*) cs_boot="none" ;; esac
-        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s cleanup_full=%s cleanup_boot=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" "${cs_full}" "${cs_boot}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
+        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s cleanup_full=%s cleanup_boot=%s cleanup_prev_at=%s cleanup_prev_count=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" "${cs_full}" "${cs_boot}" "${cs_prev_at}" "${cs_prev_n}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
     fi
 }
 

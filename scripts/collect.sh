@@ -181,7 +181,19 @@ do_collect(){
         cl_at=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         cl_n=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         if [ -n "${cl_at}" ]; then
-            echo "上次清理: ${cl_at} / ${cl_n:-0} 个"
+            # 距今口径与监控卡 relText 一致: 刚刚 / 分钟前 / 小时前 / 天前
+            cl_age=$(( $(date +%s) - cl_at ))
+            [ ${cl_age} -lt 0 ] && cl_age=0
+            if [ ${cl_age} -lt 60 ]; then
+                cl_rel="刚刚"
+            elif [ ${cl_age} -lt 3600 ]; then
+                cl_rel="$((cl_age / 60)) 分钟前"
+            elif [ ${cl_age} -lt 86400 ]; then
+                cl_rel="$((cl_age / 3600)) 小时前"
+            else
+                cl_rel="$((cl_age / 86400)) 天前"
+            fi
+            echo "上次清理: ${cl_at} / ${cl_n:-0} 个（距今 ${cl_rel}）"
         else
             echo "上次清理: 无"
         fi

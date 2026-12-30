@@ -442,6 +442,8 @@ diag_view(){
     v_cleanup_count="0"
     v_cleanup_names="none"
     v_cleanup_full="none"
+    v_cleanup_prev_at="none"
+    v_cleanup_prev_count="0"
     v_cleanup_boot="none"
     v_cleanup_same_boot=0
     v_cleanup_truncated=0
@@ -457,6 +459,10 @@ diag_view(){
         v_cleanup_raw=$(head -n 1 "${TMP_PATH}/cleanup.stamp" 2> /dev/null)
         v_cleanup_full=$(sed -n 's/.*cleanup_full=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_boot=$(sed -n 's/.*cleanup_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_prev_at=$(sed -n 's/.*cleanup_prev_at=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_prev_count=$(sed -n 's/.*cleanup_prev_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        case "${v_cleanup_prev_at}" in ''|null) v_cleanup_prev_at="none" ;; esac
+        case "${v_cleanup_prev_count}" in ''|*[!0-9]*) v_cleanup_prev_count="0" ;; esac
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
         [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
@@ -519,6 +525,8 @@ cleanup_raw=${v_cleanup_raw}
 cleanup_full=${v_cleanup_full}
 cleanup_boot=${v_cleanup_boot}
 cleanup_boot_now=${v_boot_file}
+cleanup_prev_at=${v_cleanup_prev_at}
+cleanup_prev_count=${v_cleanup_prev_count}
 cleanup_same_boot=${v_cleanup_same_boot}
 cleanup_names_truncated=${v_cleanup_truncated}
 cleanup_hidden=${v_cleanup_hidden}
@@ -569,7 +577,19 @@ kv "uid" "$(id -u)"
 cl_at_all=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
 cl_n_all=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
 if [ -n "${cl_at_all}" ]; then
-    kv "上次清理" "${cl_at_all} / ${cl_n_all:-0} 个"
+    # 距今口径与监控卡 relText 一致: 刚刚 / 分钟前 / 小时前 / 天前
+    cl_age_all=$(( $(date +%s) - cl_at_all ))
+    [ ${cl_age_all} -lt 0 ] && cl_age_all=0
+    if [ ${cl_age_all} -lt 60 ]; then
+        cl_rel_all="刚刚"
+    elif [ ${cl_age_all} -lt 3600 ]; then
+        cl_rel_all="$((cl_age_all / 60)) 分钟前"
+    elif [ ${cl_age_all} -lt 86400 ]; then
+        cl_rel_all="$((cl_age_all / 3600)) 小时前"
+    else
+        cl_rel_all="$((cl_age_all / 86400)) 天前"
+    fi
+    kv "上次清理" "${cl_at_all} / ${cl_n_all:-0} 个（距今 ${cl_rel_all}）"
 else
     kv "上次清理" "无"
 fi

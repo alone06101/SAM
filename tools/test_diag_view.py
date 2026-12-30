@@ -34,9 +34,9 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
-        'cleanup_full', 'cleanup_boot', 'cleanup_boot_now', 'cleanup_same_boot',
-        'cleanup_names_truncated', 'cleanup_hidden', 'cleanup_age', 'desc_fail_at',
-        'desc_fail_age', 'view_at')
+        'cleanup_full', 'cleanup_boot', 'cleanup_boot_now', 'cleanup_prev_at',
+        'cleanup_prev_count', 'cleanup_same_boot', 'cleanup_names_truncated', 'cleanup_hidden',
+        'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -240,6 +240,23 @@ check('service.sh 用 TMP_KEEP_LIST 并带默认回落',
       'sr_keep="${TMP_KEEP_LIST:-}"' in service_src
       and 'sr_keep="cleanup.stamp desc-fail.stamp install.warn"' in service_src
       and 'for sr_f in ${sr_keep}; do' in service_src)
+check('两报告头上次清理带相对时间（刚刚/分钟前/小时前/天前）',
+      '个（距今 ${cl_rel_all}）' in diag_src and 'cl_rel_all="刚刚"' in diag_src
+      and '分钟前' in diag_src and '小时前' in diag_src and '天前' in diag_src
+      and '个（距今 ${cl_rel}）' in collect_src and 'cl_rel="刚刚"' in collect_src)
+check('watchdog 写 cleanup_prev_at/cleanup_prev_count',
+      'cleanup_prev_at=%s cleanup_prev_count=%s' in watchdog_src
+      and 'cs_prev_at=$(sed -n' in watchdog_src and 'cs_prev_at="none"' in watchdog_src)
+check('diagnose --view 输出 cleanup_prev_at/cleanup_prev_count',
+      'cleanup_prev_at=${v_cleanup_prev_at}' in diag_src
+      and 'cleanup_prev_count=${v_cleanup_prev_count}' in diag_src
+      and 'v_cleanup_prev_at="none"' in diag_src and 'v_cleanup_prev_count="0"' in diag_src)
+check('完整名单按钮默认 hidden 且按截断状态切换',
+      'id="diag-cleanup-copy-full"' in html_src and 'hidden>复制完整名单' in html_src
+      and 'cleanCopyFull.hidden = (map.cleanup_names_truncated !== "1")' in js_src
+      and '.sub-tip-actions button[hidden] {' in css_src)
+check('main.js 明细有上一次清理对照',
+      'cleanup_prev_at' in js_src and 'cleanup_prev_count' in js_src and ' · 上次: ' in js_src)
 check('两个报告头有清理开机行',
       'kv "清理开机"' in diag_src and '与当前一致' in diag_src
       and 'echo "清理开机: boot=${cl_boot}（与当前一致）"' in collect_src
@@ -277,7 +294,7 @@ check('main.js 相对时间与完整名单明细',
       and 'diag-cleanup-copy' in js_src and '项): ' in js_src)
 check('diagnose.sh 全量报告头与 collect.sh 报告头有上次清理',
       'kv "上次清理"' in diag_src
-      and 'echo "上次清理: ${cl_at} / ${cl_n:-0} 个"' in collect_src
+      and 'echo "上次清理: ${cl_at} / ${cl_n:-0} 个（距今 ${cl_rel}）"' in collect_src
       and 'echo "上次清理: 无"' in collect_src)
 check('监控页有上次清理明细与描述刷新失败行',
       'id="diag-cleanup-detail"' in html_src and 'id="diag-descfail"' in html_src)
@@ -417,6 +434,9 @@ try:
     res_clb = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                              capture_output=True, text=True, timeout=120)
     kv_clb = parse(res_clb.stdout)
+    check('--view 缺 cleanup_prev_* 回落 none/0',
+          kv_cl.get('cleanup_prev_at') == 'none' and kv_cl.get('cleanup_prev_count') == '0',
+          res_cl.stdout[-300:])
     check('--view cleanup_boot=140 且 cleanup_same_boot=1 (同一次开机)',
           kv_clb.get('cleanup_boot') == '140' and kv_clb.get('cleanup_same_boot') == '1'
           and kv_clb.get('cleanup_boot_now') == '140',
@@ -424,6 +444,16 @@ try:
     check('--view (+2) → cleanup_names_truncated=1 cleanup_hidden=2',
           kv_clb.get('cleanup_names_truncated') == '1' and kv_clb.get('cleanup_hidden') == '2',
           res_clb.stdout[-300:])
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=3 cleanup_names=a,b,c cleanup_full=a,b,c '
+                       'cleanup_boot=140 cleanup_prev_at=1789999000 cleanup_prev_count=5\n', encoding='utf-8')
+    res_clp = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                             capture_output=True, text=True, timeout=120)
+    kv_clp = parse(res_clp.stdout)
+    check('--view 读 cleanup_prev_at/cleanup_prev_count',
+          kv_clp.get('cleanup_prev_at') == '1789999000' and kv_clp.get('cleanup_prev_count') == '5',
+          res_clp.stdout[-300:])
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=8 cleanup_names=a,b,c,d,e,f(+2) '
+                       'cleanup_full=a,b,c,d,e,f,g,h cleanup_boot=140\n', encoding='utf-8')
     boot_file.write_text('141\n', encoding='utf-8')
     res_clb2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                               capture_output=True, text=True, timeout=120)

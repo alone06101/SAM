@@ -1,3 +1,11 @@
+# 2026.09.07.30
+## cleanup_prev 上一次清理对照 / 报告头相对时间 / 完整名单按钮按截断隐藏
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前先读旧戳 `cleanup_prev_at`/`cleanup_prev_count`（本轮把 cleanup.stamp 一起清掉也能带上一次），写戳行追加 `cleanup_prev_at=<epoch|none> cleanup_prev_count=<n>`
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_prev_at`、`cleanup_prev_count`（缺/非数字回落 none/0），`--view` 键 30→32；全量报告头「上次清理」改为 `${cl_at_all} / ${cl_n_all:-0} 个（距今 <刚刚|N 分钟前|N 小时前|N 天前>）`
+- `scripts/collect.sh` 报告头「上次清理」同样带（距今 …），口径与监控卡 relText 一致
+- `webroot/index.html`：`#diag-cleanup-copy-full` 默认 `hidden`；`styles.css` 增 `.sub-tip-actions button[hidden] { display: none; }`；`main.js` 按 `cleanup_names_truncated` 切换该按钮 hidden，明细追加「 · 上次: MM-DD HH:MM / N 个」
+- 回归: `test_diag_view.py` `KEYS` 30→32，增 cleanup_prev_* 动态/回落与静态、报告头相对时间、hidden 切换断言；`test_stale_tmp.py` 增场景 H（首次 prev none/0，第二次 prev 等于上一次 at/count）
+
 # 2026.09.07.29
 ## 监控卡「上次开机」灰后缀 / 复制完整名单按钮 / 明细 boot 对照 / 两报告头清理开机行
 - `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_boot_now`（当前 tmp/boot.count，缺则 none），`--view` 键 29→30

@@ -528,8 +528,16 @@ async function updateDiagView(watchSec, fromCache) {
                     ? "（短表省略 " + (map.cleanup_hidden || "0") + " 项）" : "";
                 const bootNote = (map.cleanup_boot && map.cleanup_boot !== "none")
                     ? " · boot=" + map.cleanup_boot + " / 当前 " + (map.cleanup_boot_now || "-") : "";
+                // 上一次清理对照(cleanup_prev_at/count)：有旧戳才追加
+                let prevNote = "";
+                if (map.cleanup_prev_at && map.cleanup_prev_at !== "none") {
+                    const pT = new Date(parseInt(map.cleanup_prev_at, 10) * 1000);
+                    const p2 = (n) => String(n).padStart(2, "0");
+                    prevNote = " · 上次: " + p2(pT.getMonth() + 1) + "-" + p2(pT.getDate()) + " " +
+                        p2(pT.getHours()) + ":" + p2(pT.getMinutes()) + " / " + (map.cleanup_prev_count || "0") + " 个";
+                }
                 cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames + cHidden +
-                    " · 原文: " + (map.cleanup_raw || "-") + bootNote;
+                    prevNote + " · 原文: " + (map.cleanup_raw || "-") + bootNote;
             }
             if (cleanCopy) {
                 cleanCopy.onclick = async (ev) => {
@@ -539,6 +547,8 @@ async function updateDiagView(watchSec, fromCache) {
                 };
             }
             if (cleanCopyFull) {
+                // 没截断时短表就是全量，完整名单按钮与「复制清理原文」重复，直接收起
+                cleanCopyFull.hidden = (map.cleanup_names_truncated !== "1");
                 cleanCopyFull.onclick = async (ev) => {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     const fullList = (map.cleanup_full && map.cleanup_full !== "none")
@@ -553,6 +563,7 @@ async function updateDiagView(watchSec, fromCache) {
             cleanBox.onclick = null;
             if (cleanDetail) cleanDetail.classList.remove("show");
             if (cleanNames) cleanNames.textContent = "-";
+            if (cleanCopyFull) cleanCopyFull.hidden = true;
         }
     }
     const dfBox = document.getElementById("diag-descfail");
