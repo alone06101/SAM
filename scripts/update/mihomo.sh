@@ -97,11 +97,13 @@ modify_dns(){
 # 修改 Mihomo DNS 端口
 modify_dns_port(){
     # 获取 Mihomo DNS 端口
-    port_value=$(cat ${MIHOMO_CONF} | grep "listen" | awk '{print $2}' | tr -d "[:space:]" | sed "s/0.0.0.0://g")
+    # 只取端口部分(IP 保留原样: 127.0.0.1 回环监听不会被改回 0.0.0.0)
+    listen_line=$(grep "listen" ${MIHOMO_CONF} | grep -E "listen: *[0-9.]+:[0-9]+" | head -1)
+    port_value=$(echo "${listen_line}" | awk -F: '{print $NF}' | tr -d "[:space:]")
     # 判断 Mihomo DNS 端口 与设置的端口不一致则修改
-    if [ ${MIHOMO_DNS_PORT} != ${port_value} ]; then        
+    if [ -n "${port_value}" ] && [ ${MIHOMO_DNS_PORT} != ${port_value} ]; then
         log "i" "修改 Mihomo DNS 端口 ${port_value} 为 ${MIHOMO_DNS_PORT}"
-        cat ${MIHOMO_CONF} | sed -i "s/listen: 0.0.0.0:${port_value}/listen: 0.0.0.0:${MIHOMO_DNS_PORT}/g" ${MIHOMO_CONF}
+        cat ${MIHOMO_CONF} | sed -i "s/^\\( *listen: *[0-9.]*:\\)${port_value}\$/\\1${MIHOMO_DNS_PORT}/" ${MIHOMO_CONF}
     fi
 }
 
