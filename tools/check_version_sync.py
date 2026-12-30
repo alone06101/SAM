@@ -177,6 +177,17 @@ def main():
     check('customize.sh 安装提示凭据与 SmartDNS 配置一致', customize_pairs, expected_pairs,
           actual_label='customize.sh', expected_label='smartdns.conf')
 
+    expected_changelog_url = 'https://raw.githubusercontent.com/alone06101/SAM/main/changelog.md'
+    for json_name, json_data in (('update.json', update), ('update_smart.json', smart)):
+        check(f'{json_name} 的 changelog 链接指向本仓 changelog.md',
+              json_data.get('changelog'), expected_changelog_url,
+              actual_label=json_name, expected_label='changelog URL')
+    if changelog_path.is_file():
+        changelog_text = changelog_path.read_text(encoding='utf-8')
+        check('本地 changelog.md 含当前版本节(changelog 链接的目标必须有内容)',
+              changelog_header(prop_version) in changelog_text, True,
+              actual_label='changelog.md', expected_label='当前版本节存在')
+
     description = props.get('description', '').strip()
     if description == '模块未启动':
         failures.append('module.prop 的 description 仍是占位值「模块未启动」，发版前请写成正式文案')

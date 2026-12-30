@@ -246,3 +246,31 @@ async function monitorControls(text) {
     });
     
 })().catch((err) => 'null')
+
+// ===== 配置键镜像(与 setting.conf / scripts/setting.sh / scripts/webui.sh / customize.sh 一致) =====
+// 五处键集合必须完全一致，新增配置键时同步改动，测试 tools/test_setting_keys.py 会校验
+export const SETTING_KEYS = [
+    "SMARTDNS_ENABLE", "AGH_ENABLE", "AGH_DNS_PORT", "BLOCK_IPV6_DNS",
+    "MIHOMO_ENABLE", "MIHOMO_IPV6", "MIHOMO_DNS_PORT", "MIHOMO_DNS_MODE",
+    "TUN_DEVICE", "IP_IPTABLES", "HOST_ENABLE", "HOST_METHOD",
+    "CRONTAB_ENABLE", "MODULE_DNS_MODE", "BYPASS_ENABLE", "LAN_ACCESS",
+    "NETWORK_REFRESH", "AD_BLOCK_ENABLE", "SMARTDNS_RESPONSE_MODE",
+    "SMARTDNS_SPEED_CHECK", "SMARTDNS_TTL_MIN", "SMARTDNS_DUALSTACK",
+    "BACKUP_CONF", "EXCLUDE_NODE", "SUB_URL", "ENABLE_WHITELIST",
+    "WHITELIST_MODE", "BLACKLIST_WIFI"
+];
+
+// 运行开关概览(直通 / 局域网 / IPv6 DNS 阻断)，元素不存在时跳过
+async function updateSwitchState() {
+    const box = document.getElementById("switch-state");
+    if (!box) return;
+    const out = await exec(`su -c "${scripts_path}/webui.sh switches"`);
+    const map = {};
+    (out.stdout || "").split("\n").forEach(line => {
+        const sep = line.indexOf("=");
+        if (sep > 0) map[line.slice(0, sep).trim()] = line.slice(sep + 1).trim();
+    });
+    box.innerHTML = "直通: " + (map.bypass || "-") +
+        " · 局域网: " + (map.lan || "-") +
+        " · IPv6DNS: " + (map.block_ipv6_dns || "-");
+}

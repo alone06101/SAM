@@ -70,5 +70,48 @@ get_end_line(){
     fi
 }
 
+
+# 修改 dns.bind_hosts: LAN_ACCESS=true 时 AGH DNS 对局域网开放
+# Mihomo 的代理/控制端不在此开放(始终 127.0.0.1)
+modify_dns_bind(){
+    if [ "${LAN_ACCESS}" = "true" ]; then
+        bind_value="0.0.0.0"
+    else
+        bind_value="127.0.0.1"
+    fi
+
+    if grep -q "^  bind_hosts:" "${AGH_CONF}" 2>/dev/null; then
+        awk -v addr="${bind_value}" '
+            /^  bind_hosts:/ { print "  bind_hosts:"; print "    - " addr; skip = 1; next }
+            skip && /^    - / { next }
+            skip { skip = 0 }
+            { print }
+        ' "${AGH_CONF}" > "${AGH_CONF}.bind.tmp" && mv -f "${AGH_CONF}.bind.tmp" "${AGH_CONF}"
+    else
+        awk -v addr="${bind_value}" '
+            { print }
+            /^dns:$/ { print "  bind_hosts:"; print "    - " addr }
+        ' "${AGH_CONF}" > "${AGH_CONF}.bind.tmp" && mv -f "${AGH_CONF}.bind.tmp" "${AGH_CONF}"
+    fi
+}
+
+# 修改 WebUI 监听地址: 默认只监听回环，避免同 WiFi 设备用默认密码登录
+modify_web_addr(){
+    if [ "${LAN_ACCESS}" = "true" ]; then
+        web_addr="0.0.0.0:3000"
+    else
+        web_addr="127.0.0.1:3000"
+    fi
+
+    current_addr=$(grep -m1 "^  address:" "${AGH_CONF}" 2>/dev/null | awk '{print $2}')
+    if [ -n "${current_addr}" ] && [ "${current_addr}" != "${web_addr}" ]; then
+        log "i" "修改 ${AGH_BIN} WebUI 监听 ${current_addr} 为 ${web_addr}"
+        sed "s|^  address: .*|  address: ${web_addr}|" "${AGH_CONF}" > "${AGH_CONF}.addr.tmp" && \
+            mv -f "${AGH_CONF}.addr.tmp" "${AGH_CONF}"
+    fi
+}
+
 modify_conf
 modify_dns_port
+modify_dns_bind
+modify_web_addr

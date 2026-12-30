@@ -94,6 +94,37 @@ start_monitor(){
     ${UPDATE_PATH}/desc.sh
 }
 
+
+# ===== 配置键分类(与 setting.conf / scripts/setting.sh / customize.sh / webroot/js/main.js 同步) =====
+BOOL_KEYS="SMARTDNS_ENABLE AGH_ENABLE BLOCK_IPV6_DNS MIHOMO_ENABLE MIHOMO_IPV6 IP_IPTABLES HOST_ENABLE CRONTAB_ENABLE BACKUP_CONF ENABLE_WHITELIST BYPASS_ENABLE NETWORK_REFRESH AD_BLOCK_ENABLE LAN_ACCESS SMARTDNS_DUALSTACK"
+PORT_KEYS="AGH_DNS_PORT MIHOMO_DNS_PORT"
+NUMBER_KEYS="SMARTDNS_TTL_MIN WHITELIST_MODE MODULE_DNS_MODE"
+TEXT_KEYS="MIHOMO_DNS_MODE TUN_DEVICE HOST_METHOD SMARTDNS_RESPONSE_MODE SMARTDNS_SPEED_CHECK EXCLUDE_NODE"
+ARRAY_KEYS="SUB_URL BLACKLIST_WIFI"
+
+# 输出当前设置(供 WebUI 展示): key=value 每行一项
+get_settings(){
+    for setting_key in ${BOOL_KEYS} ${PORT_KEYS} ${NUMBER_KEYS} ${TEXT_KEYS}; do
+        eval "setting_value=\${${setting_key}}"
+        echo "${setting_key}=${setting_value}"
+    done
+    for setting_key in ${ARRAY_KEYS}; do
+        eval "setting_value=\${${setting_key}[*]}"
+        echo "${setting_key}=${setting_value}"
+    done
+}
+
+# 运行开关概览: 直通 / 局域网 / IPv6 DNS 阻断
+get_switch_state(){
+    echo "bypass=${BYPASS_ENABLE}"
+    echo "lan=${LAN_ACCESS}"
+    echo "block_ipv6_dns=${BLOCK_IPV6_DNS}"
+    echo "ad_block=${AD_BLOCK_ENABLE}"
+    echo "service_state=$(cat "${TMP_PATH}/service.state" 2> /dev/null)"
+    echo "uptime=$(date +%s)"
+    echo "heartbeat=$(cat "${TMP_PATH}/watchdog.heartbeat" 2> /dev/null)"
+}
+
 # 添加指令
 case "$1" in
     status)
@@ -113,6 +144,12 @@ case "$1" in
         ;;
     pid)
         get_monitor_pid ${2}
+        ;;
+    setting)
+        get_settings
+        ;;
+    switches)
+        get_switch_state
         ;;
     start)
         start_monitor ${2}

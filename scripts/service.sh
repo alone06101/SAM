@@ -1,5 +1,9 @@
+#!/system/bin/sh
 # 加载基础脚本
 source "/data/adb/modules/SAM/scripts/base.sh"
+
+# 服务状态文件(守护循环据此决定是否自动拉起)
+STATE_FILE="${TMP_PATH}/service.state"
 
 # 确保守护循环与监督进程在运行
 ensure_watchdog(){
@@ -13,6 +17,9 @@ ensure_watchdog(){
 
 # 启动
 start(){
+    # 补齐 SmartDNS 的 PATH 软链与 musl 解释器软链(软重启/临时 root 下开机脚本不会执行)
+    ensure_module_links
+
     # Hosts 生效面准备: dns=启动 AGH 前登记本地过滤器; mount=重挂 hosts; 关闭=清干净
     if hosts_dns_enabled; then
         [ "${AGH_ENABLE}" = "true" ] || log "e" "HOST_METHOD=dns 依赖 AdGuardHome，当前 AGH_ENABLE=${AGH_ENABLE}，Hosts 规则不会生效"
@@ -27,7 +34,15 @@ start(){
 
     # 启动 SmartDNS
     ${SERVICE_PATH}/sd.sh start
-    if [ ${MODULE_DNS_MODE} = 2 ]; then
+    if [ "${BYPASS_ENABLE}" = "true" ]; then
+        # 直通模式的目的: 系统改用网络下发的 DNS。
+        # Mihomo 的 TUN(auto-route + dns-hijack) 会在路由层继续劫持 DNS，必须停掉；
+        # 只保留 SmartDNS/AdGuardHome 供 WebUI 查看与订阅更新
+        log "i" "直通模式已开启: 暂停 ${MIHOMO_BIN}、跳过 DNS 劫持"
+        ${SERVICE_PATH}/mihomo.sh stop
+        ${IPTABLES_PATH}/mihomo.sh del
+        ${SERVICE_PATH}/agh.sh start
+    elif [ ${MODULE_DNS_MODE} = 2 ]; then
         # 启动 AdGuardHome
         ${SERVICE_PATH}/agh.sh start
         # 启动 Mihomo
@@ -38,24 +53,33 @@ start(){
         # 启动 AdGuardHome
         ${SERVICE_PATH}/agh.sh start
     fi
-    # 添加 DNS 规则
-    ${IPTABLES_PATH}/dns.sh enable
+    # 添加 DNS 规则(直通模式下不劫持，服务进程与 WebUI 照常运行)
+    if [ "${BYPASS_ENABLE}" = "true" ]; then
+        log "i" "直通模式已开启，跳过 DNS 劫持规则"
+    else
+        ${IPTABLES_PATH}/dns.sh enable
+    fi
     # 添加屏蔽 IP 规则
     [ ${IP_IPTABLES} = true ] && ${IPTABLES_PATH}/ip.sh enable
     # 启动 crontabs
     ${SERVICE_PATH}/crontabs.sh start
-    # 屏蔽 app 广告文件
-    ${SCRIPTS_PATH}/ad.sh block        
+    # 屏蔽 App 广告文件: 关闭开关时恢复已屏蔽的文件
+    if [ "${AD_BLOCK_ENABLE}" = "true" ]; then
+        ${SCRIPTS_PATH}/ad.sh block
+    else
+        ${SCRIPTS_PATH}/ad.sh recovery
+    fi
     # 判断 host 启用，则更新 host(更新后按 HOST_METHOD 同步到生效面)
     if [ "${HOST_ENABLE}" = true ]; then
         ${UPDATE_PATH}/host.sh update
     fi
     # 更新描述
     ${UPDATE_PATH}/desc.sh
+    record_service_event "start complete"
 }
 
 # 停止
-stop(){   
+stop(){
     # 停止 SmartDNS
     ${SERVICE_PATH}/sd.sh stop
     # 停止 AdGuardHome
@@ -65,7 +89,7 @@ stop(){
     # 删除 DNS 规则
     ${IPTABLES_PATH}/dns.sh disable
     # 删除 TUN 规则
-    ${IPTABLES_PATH}/mihomo.sh del    
+    ${IPTABLES_PATH}/mihomo.sh del
     # 添加屏蔽 IP 规则
     [ ${IP_IPTABLES} = true ] && ${IPTABLES_PATH}/ip.sh disable
     # 停止 crontabs
@@ -79,14 +103,15 @@ stop(){
     fi
     # 更新描述
     ${UPDATE_PATH}/desc.sh
+    record_service_event "stop complete"
 }
 
 # 添加指令
 case "$1" in
     # 启动
-    start)        
+    start)
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
-        rm -rf ${TMP_PATH}/* 2> /dev/null
+        rm -rf ${TMP_PATH}/*
         echo running > "${TMP_PATH}/service.state"
         log "i" "start >>>"
         start
@@ -99,7 +124,7 @@ case "$1" in
         echo stopped > "${TMP_PATH}/service.state"
         > ${LOG_FILE}
         log "i" "stop >>>"
-        stop        
+        stop
         log "i" "<<< stop"
         ;;
     # 重启
@@ -107,18 +132,34 @@ case "$1" in
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
         echo stopped > "${TMP_PATH}/service.state"
         log "i" "restart >>>"
-        stop  
-        start      
+        stop
+        start
         echo running > "${TMP_PATH}/service.state"
         log "i" "<<< restart"
+        ensure_watchdog
         ;;
-    # 受控重载(配置指纹变化时由 watchdog 调用): 重读配置后重启服务，不写 stopped、不清 tmp
+    # 受控重载(配置指纹变化时由 watchdog 调用):
+    # 重读配置(含默认值/BOM/CRLF 修复) -> 按新配置 stop + start；
+    # 不写 stopped、不清 tmp、不截断日志；停止失败则放弃本次重载
     reload)
         log "i" "reload >>>"
         source "/data/adb/modules/SAM/setting.conf"
         [ -z "${HOST_METHOD}" ] && HOST_METHOD="dns"
-        stop
-        start
+        load_setting "${MODULE_PATH}/setting.conf"
+        ensure_module_links
+        case "$(cat "${STATE_FILE}" 2> /dev/null)" in
+            stopped*)
+                log "i" "当前为停止状态，跳过 reload"
+                log "i" "<<< reload"
+                exit 0
+                ;;
+        esac
+        if stop; then
+            start
+        else
+            log "e" "reload 停止阶段失败，放弃本次重载"
+        fi
+        ensure_watchdog
         log "i" "<<< reload"
         ;;
 esac

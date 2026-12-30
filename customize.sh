@@ -58,6 +58,14 @@ update_setting(){
     modify_setting "${old_content}" "${out_content}" "ENABLE_WHITELIST"
     modify_setting "${old_content}" "${out_content}" "WHITELIST_MODE"
     modify_setting "${old_content}" "${out_content}" "BLACKLIST_WIFI"
+    modify_setting "${old_content}" "${out_content}" "BYPASS_ENABLE"
+    modify_setting "${old_content}" "${out_content}" "LAN_ACCESS"
+    modify_setting "${old_content}" "${out_content}" "NETWORK_REFRESH"
+    modify_setting "${old_content}" "${out_content}" "AD_BLOCK_ENABLE"
+    modify_setting "${old_content}" "${out_content}" "SMARTDNS_RESPONSE_MODE"
+    modify_setting "${old_content}" "${out_content}" "SMARTDNS_SPEED_CHECK"
+    modify_setting "${old_content}" "${out_content}" "SMARTDNS_TTL_MIN"
+    modify_setting "${old_content}" "${out_content}" "SMARTDNS_DUALSTACK"
     echo "${out_content}" > "${MODPATH}/setting.conf"
 }
 

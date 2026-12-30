@@ -43,42 +43,45 @@ jobs:
       - name: WebUI JavaScript 语法检查
         run: node --check webroot/js/main.js && node --check webroot/js/kernelsu.js
 
-      # --- 13 套回归 ---
-      - name: 1/13 打包器门禁
+      # --- 14 套回归 ---
+      - name: 1/14 打包器门禁
         run: python tools/test_pack_gate.py
 
-      - name: 2/13 版本同步回归
+      - name: 2/14 版本同步回归
         run: python tools/test_version_sync.py
 
-      - name: 3/13 监听地址收敛回归
+      - name: 3/14 监听地址收敛回归
         run: python tools/test_listen_scope.py
 
-      - name: 4/13 SmartDNS 参数回归
+      - name: 4/14 SmartDNS 参数回归
         run: python tools/test_smartdns_params.py
 
-      - name: 5/13 Hosts DNS 重写回归
+      - name: 5/14 Hosts DNS 重写回归
         run: python tools/test_hosts_dns.py
 
-      - name: 6/13 叠挂卸载回归
+      - name: 6/14 叠挂卸载回归
         run: python tools/test_umount_layers.py
 
-      - name: 7/13 watchdog 逻辑回归
+      - name: 7/14 watchdog 逻辑回归
         run: python tools/test_watchdog_logic.py
 
-      - name: 8/13 日志轮转回归
+      - name: 8/14 日志轮转回归
         run: python tools/test_log_rotate.py
 
-      - name: 9/13 supervisor/initrc 回归
+      - name: 9/14 supervisor/initrc 回归
         run: python tools/test_supervisor.py
 
-      - name: 10/13 WebUI 监控页回归
+      - name: 10/14 WebUI 监控页回归
         run: python tools/test_webui_monitor.py
 
-      - name: 11/13 service.sh 生命周期回归
+      - name: 11/14 service.sh 生命周期回归
         run: python tools/test_service_lifecycle.py
 
-      - name: 12/13 锁与 detach 回归
+      - name: 12/14 锁与 detach 回归
         run: python tools/test_lock_detach.py
 
-      - name: 13/13 WebUI 异步/监控回归
+      - name: 13/14 WebUI 异步/监控回归
         run: node --test tools/test_webui_async.cjs
+
+      - name: 14/14 配置键五处一致性回归
+        run: python tools/test_setting_keys.py

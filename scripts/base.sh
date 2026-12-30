@@ -1,7 +1,7 @@
-# 加载设置
-source "/data/adb/modules/SAM/setting.conf"
-# 加载配置
+# 加载配置(路径、日志文件、程序名等)
 source "/data/adb/modules/SAM/scripts/config.sh"
+# 缓存目录(日志写入依赖此目录，临时 root 下可能尚未创建)
+[ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}" 2> /dev/null
 
 # 添加环境
 [ -d "/data/adb/magisk" ] && export PATH="/data/adb/magisk:${PATH}"
@@ -249,3 +249,115 @@ sam_lock_release(){
     [ "${sam_release_pid}" = "$$" ] && rm -rf "${sam_release_dir}" 2> /dev/null
     return 0
 }
+
+# ===== 端口 / DNS 入口 / 服务启动辅助 =====
+
+# 取 SmartDNS 实际监听端口(只认以 bind 开头的行)
+smartdns_port(){
+    sed -n 's/^bind .*:\([0-9][0-9]*\).*$/\1/p' "${SMARTDNS_CONF}" 2>/dev/null | head -n 1
+}
+
+# 判断端口是否有进程在监听: TCP/UDP 任一在听即视为可用
+is_port_listening(){
+    listen_port="${1}"
+    [ -n "${listen_port}" ] || return 1
+
+    if has_cmd ss; then
+        listen_udp=$(ss -lun 2>/dev/null) || listen_udp=""
+        listen_tcp=$(ss -ltn 2>/dev/null) || listen_tcp=""
+        echo "${listen_udp}" | grep -qE "[:.]${listen_port}[[:space:]]" && return 0
+        echo "${listen_tcp}" | grep -qE "[:.]${listen_port}[[:space:]]" && return 0
+        return 1
+    fi
+    if has_cmd netstat; then
+        listen_udp=$(netstat -lnu 2>/dev/null) || listen_udp=""
+        listen_tcp=$(netstat -lnt 2>/dev/null) || listen_tcp=""
+        echo "${listen_udp}" | grep -qE "[:.]${listen_port}[[:space:]]" && return 0
+        echo "${listen_tcp}" | grep -qE "[:.]${listen_port}[[:space:]]" && return 0
+        return 1
+    fi
+    return 0
+}
+
+# Mihomo 是否应该参与运行: 启用 + 有订阅地址 + 非直通模式
+mihomo_expected(){
+    [ "${MIHOMO_ENABLE}" = "true" ] && [ "${#SUB_URL[@]}" -gt 0 ] && [ "${BYPASS_ENABLE}" != "true" ]
+}
+
+# 计算当前 DNS 入口: 按 MODULE_DNS_MODE 逐级回退，输出 "名称:端口"，无可用入口输出空
+dns_entry_port(){
+    dns_agh_port=""
+    dns_mihomo_port=""
+    dns_smartdns_port=""
+    dns_sd_listen_port=""
+    if isRun ${SMARTDNS_BIN}; then
+        dns_sd_listen_port=$(smartdns_port)
+        if [ -n "${dns_sd_listen_port}" ] && is_port_listening "${dns_sd_listen_port}"; then
+            dns_smartdns_port=${dns_sd_listen_port}
+        fi
+    fi
+    isRun ${AGH_BIN} && is_port_listening "${AGH_DNS_PORT}" && dns_agh_port=${AGH_DNS_PORT}
+    isRun ${MIHOMO_BIN} && is_port_listening "${MIHOMO_DNS_PORT}" && dns_mihomo_port=${MIHOMO_DNS_PORT}
+    if [ "${MODULE_DNS_MODE}" = "2" ]; then
+        [ -n "${dns_mihomo_port}" ] && { echo "Mihomo:${dns_mihomo_port}"; return 0; }
+        [ -n "${dns_agh_port}" ] && { echo "AdGuardHome:${dns_agh_port}"; return 0; }
+    else
+        [ -n "${dns_agh_port}" ] && { echo "AdGuardHome:${dns_agh_port}"; return 0; }
+        [ -n "${dns_mihomo_port}" ] && { echo "Mihomo:${dns_mihomo_port}"; return 0; }
+    fi
+    [ -n "${dns_smartdns_port}" ] && echo "SmartDNS:${dns_smartdns_port}"
+    return 0
+}
+
+# 等待端口可用(最多 5 秒)
+wait_port(){
+    wait_port_value="${1}"
+    wait_port_try=0
+    [ -n "${wait_port_value}" ] || return 1
+    while [ ${wait_port_try} -lt 10 ]; do
+        is_port_listening "${wait_port_value}" && return 0
+        sleep 0.5 2>/dev/null || sleep 1
+        wait_port_try=$((wait_port_try + 1))
+    done
+    return 1
+}
+
+# 建立/修复一条模块内软链(相对目标，避免模块更新后悬空)
+repair_module_link(){
+    [ -e "${1}" ] && return 0
+    mkdir -p "$(dirname "${1}")" 2>/dev/null
+    rm -f "${1}" 2>/dev/null
+    ln -s "${2}" "${1}" 2>/dev/null || log "e" "创建软链失败: ${1} -> ${2}"
+}
+
+# 补齐 SmartDNS 的 PATH 软链与 musl 解释器软链(软重启/临时 root 下开机脚本不执行)
+ensure_module_links(){
+    [ -d "${BIN_PATH}" ] || mkdir -p "${BIN_PATH}" 2>/dev/null
+    repair_module_link "${BIN_PATH}/${SMARTDNS_BIN}" "../etc/SmartDNS/${SMARTDNS_BIN}"
+    repair_module_link "${SMARTDNS_PATH}/lib/ld-musl-aarch64.so.1" "libc.so"
+    repair_module_link "${SMARTDNS_PATH}/lib/ld-linux.so" "ld-musl-aarch64.so.1"
+}
+
+# 以指定 用户:组 启动服务: setsid 脱离调用方会话，setuidgid 不可用时降级 root 启动
+service_exec(){
+    service_user_group="${1}"
+    shift
+
+    if has_cmd busybox && busybox setuidgid "${service_user_group}" true > /dev/null 2>&1; then
+        detach_exec busybox setuidgid "${service_user_group}" "$@"
+        return $?
+    fi
+    if has_cmd setuidgid && setuidgid "${service_user_group}" true > /dev/null 2>&1; then
+        detach_exec setuidgid "${service_user_group}" "$@"
+        return $?
+    fi
+    if [ "${SERVICE_EXEC_FALLBACK_LOGGED}" != "1" ]; then
+        log "e" "没有可用的 setuidgid，服务降级为 root 启动；请安装 busybox 或检查 setuidgid"
+        SERVICE_EXEC_FALLBACK_LOGGED=1
+    fi
+    detach_exec "$@"
+}
+
+# 安全加载设置(BOM/CRLF/语法错误/缺失项自动修复)
+source "${MODULE_PATH}/scripts/setting.sh"
+load_setting "${MODULE_PATH}/setting.conf"

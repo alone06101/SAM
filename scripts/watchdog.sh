@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # 守护循环 - 每 5 秒自检一次
 # 1. 服务掉线自动拉起(退避 6 轮 = 30 秒)
-# 2. DNS 重定向链 / IPv6 阻断 / TUN 转发规则被清自动重建(每 10 秒检查一次)
+# 2. DNS 重定向链 / IPv6 阻断 / TUN 转发 / IP 屏蔽规则被清自动重建(每 10 秒检查一次)；直通模式撤销劫持
 # 3. 日志超限自动轮转(保留尾 200 行)
 # 4. setting.conf 运行指纹变化触发受控 reload
 # 5. boot.count 补写，区分整组进程被清理与系统重启
@@ -50,7 +50,10 @@ runtime_config_fingerprint(){
         "${AGH_DNS_PORT}" "${MIHOMO_DNS_PORT}" "${MODULE_DNS_MODE}" \
         "${HOST_ENABLE}" "${HOST_METHOD}" \
         "${MIHOMO_DNS_MODE}" "${TUN_DEVICE}" "${BLOCK_IPV6_DNS}" \
-        "${IP_IPTABLES}" "${CRONTAB_ENABLE}" \
+        "${IP_IPTABLES}" "${CRONTAB_ENABLE}" "${AD_BLOCK_ENABLE}" \
+        "${BYPASS_ENABLE}" "${LAN_ACCESS}" "${NETWORK_REFRESH}" \
+        "${SMARTDNS_RESPONSE_MODE}" "${SMARTDNS_SPEED_CHECK}" \
+        "${SMARTDNS_TTL_MIN}" "${SMARTDNS_DUALSTACK}" \
         "${SUB_URL[*]}" "${EXCLUDE_NODE}" "${ENABLE_WHITELIST}" \
         "${WHITELIST_MODE}" "${BLACKLIST_WIFI[*]}"
 }
@@ -87,6 +90,8 @@ sd_backoff=0
 agh_backoff=0
 mihomo_backoff=0
 service_state_changed=0
+bypass_switched=""
+no_dns_cleaned=""
 
 # 服务存活检查 + 掉线拉起(退避 6 轮，避免每 5 秒刷日志 + 反复 fork)
 ensure_service(){
@@ -118,7 +123,7 @@ ensure_service(){
             [ ${agh_backoff} -ge ${BACKOFF_ROUNDS:-6} ] && agh_backoff=0
         fi
     fi
-    if [ "${MIHOMO_ENABLE}" = "true" ]; then
+    if mihomo_expected; then
         if isRun ${MIHOMO_BIN}; then
             mihomo_backoff=0
         elif [ ${mihomo_backoff} -eq 0 ]; then
@@ -151,22 +156,88 @@ current_dns_port(){
 
 # DNS 重定向链 / IPv6 阻断自愈
 ensure_dns_rules(){
-    any_dns_service || return 0
-    cur_port=$(current_dns_port)
-    [ -n "${cur_port}" ] || return 0
-
-    chain_port=$(${iptables_w} -t nat -S REDIRECT_DNS 2> /dev/null | grep -oE "to-ports [0-9]+" | head -1 | awk '{print $2}')
-    if [ -z "${chain_port}" ] || [ "${chain_port}" != "${cur_port}" ]; then
-        log "i" "守护: DNS 重定向链缺失或端口不匹配(${chain_port:-无} -> ${cur_port})，重建"
-        ${IPTABLES_PATH}/dns.sh disable > /dev/null 2>&1
-        ${IPTABLES_PATH}/dns.sh enable
+    # 直通模式: 撤销 DNS 劫持，不重建任何重定向/阻断规则
+    if [ "${BYPASS_ENABLE}" = "true" ]; then
+        if [ "${bypass_switched}" != "on" ]; then
+            log "i" "守护: 直通模式开启，撤销 DNS 劫持并暂停 Mihomo"
+            ${IPTABLES_PATH}/dns.sh disable
+            bypass_switched="on"
+        fi
+        if isRun ${MIHOMO_BIN}; then
+            ${SERVICE_PATH}/mihomo.sh stop
+            ${IPTABLES_PATH}/mihomo.sh del
+            mihomo_backoff=0
+        fi
         return 0
     fi
+
+    # 从直通切回正常过滤: 立即重建规则
+    if [ "${bypass_switched}" = "on" ]; then
+        log "i" "守护: 直通模式关闭，恢复 DNS 劫持"
+        bypass_switched=""
+        service_state_changed=1
+    fi
+
+    ${IPTABLES_PATH}/dns.sh check > /dev/null 2>&1
+    dns_check_rc=$?
+    case ${dns_check_rc} in
+        2)
+            # 有进程但端口没在监听: 清理一次避免 DNS 黑洞
+            if [ "${no_dns_cleaned}" != "1" ]; then
+                log "e" "守护: 有 DNS 进程但端口未监听，移除重定向避免黑洞"
+                ${IPTABLES_PATH}/dns.sh disable
+                no_dns_cleaned=1
+            fi
+            ;;
+        *)
+            if [ ${dns_check_rc} -ne 0 ]; then
+                log "i" "守护: DNS 重定向链缺失或端口不匹配，重新添加"
+                ${IPTABLES_PATH}/dns.sh enable
+            fi
+            no_dns_cleaned=""
+            ;;
+    esac
 
     if [ "${BLOCK_IPV6_DNS}" = "true" ]; then
         ${ip6tables_w} -t filter -C OUTPUT -j BLOCK_IPV6_DNS > /dev/null 2>&1 || {
             log "i" "守护: IPv6 DNS 阻断规则丢失，重新添加"
             ${IPTABLES_PATH}/dns.sh enable
+        }
+        # 只有跳转存在还不够: 链体为空时等于没有阻断
+        if ${ip6tables_w} -t filter -L BLOCK_IPV6_DNS > /dev/null 2>&1; then
+            ${ip6tables_w} -t filter -L BLOCK_IPV6_DNS -n 2>/dev/null | grep -qE "DROP|REJECT" || {
+                log "i" "守护: IPv6 DNS 阻断链为空，重新添加"
+                ${IPTABLES_PATH}/dns.sh enable
+            }
+        fi
+    else
+        # 只清理 IPv6 侧规则: disable 会连带删掉 IPv4 的 REDIRECT_DNS
+        ${ip6tables_w} -t filter -C OUTPUT -j BLOCK_IPV6_DNS > /dev/null 2>&1 && {
+            log "i" "守护: IPv6 DNS 阻断已关闭，清理旧规则"
+            ${IPTABLES_PATH}/dns.sh disablev6
+        }
+        ${ip6tables_w} -t nat -L REDIRECT_IPV6_DNS > /dev/null 2>&1 && {
+            log "i" "守护: IPv6 DNS 重定向链残留，清理"
+            ${IPTABLES_PATH}/dns.sh disablev6
+        }
+    fi
+}
+
+# IP 屏蔽规则自愈(ip.sh 直接在 OUTPUT 里按 IP 加 DROP 规则)
+ensure_ip_rules(){
+    ip_script="${IPTABLES_PATH}/ip.sh"
+    probe_ip=$(sed -n '/^REJECT_IP_LIST="/,/^"$/p' "${ip_script}" 2>/dev/null | \
+        grep -Eo '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n 1)
+    [ -n "${probe_ip}" ] || return 0
+
+    if [ "${IP_IPTABLES}" = "true" ]; then
+        ${iptables_w} -C OUTPUT -d "${probe_ip}" -j DROP > /dev/null 2>&1 && return 0
+        log "i" "守护: IP 屏蔽规则缺失，重新添加"
+        ${IPTABLES_PATH}/ip.sh enable
+    else
+        ${iptables_w} -C OUTPUT -d "${probe_ip}" -j DROP > /dev/null 2>&1 && {
+            log "i" "守护: IP 屏蔽已关闭，清理旧规则"
+            ${IPTABLES_PATH}/ip.sh disable
         }
     fi
 }
@@ -237,6 +308,7 @@ while true; do
     if [ ${service_state_changed} -eq 1 ] || [ $((loop_count % 2)) -eq 0 ]; then
         ensure_dns_rules
         ensure_tun_rules
+        ensure_ip_rules
         service_state_changed=0
     fi
 
