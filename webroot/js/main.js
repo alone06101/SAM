@@ -440,8 +440,8 @@ async function updateSwitchState() {
             iwFixRestore.textContent = "复制恢复命令";
             iwFixRestore.onclick = async (ev) => {
                 if (ev && ev.stopPropagation) ev.stopPropagation();
-                const restoreLine = "SUB_URL=" + restoreRaw;
-                const restoreCmd = `awk -v v=${shSingleQuote(restoreLine)} '/^SUB_URL=/{print v; next}{print}' ${module_path}/setting.conf > ${module_path}/setting.conf.tmp && mv ${module_path}/setting.conf.tmp ${module_path}/setting.conf && ${scripts_path}/service.sh restart`;
+                // 从最新一份配置备份里取原 SUB_URL 整行写回，命令里不出现订阅内容
+                const restoreCmd = `b=$(ls -1dt /data/adb/SAM-backup/*/setting.conf 2>/dev/null | head -n 1); [ -f "$b" ] && awk -v v="$(grep -m1 '^SUB_URL=' "$b")" '/^SUB_URL=/{print v; next}{print}' ${module_path}/setting.conf > ${module_path}/setting.conf.tmp && mv ${module_path}/setting.conf.tmp ${module_path}/setting.conf && ${scripts_path}/service.sh restart`;
                 const copied = await copyPlainText(restoreCmd);
                 showToast(copied ? "恢复命令已复制：执行后回到原订阅" : "复制失败，请手写恢复命令");
             };
@@ -560,11 +560,6 @@ async function updateCollectLast() {
         " · " + (map.size || "?") + " 字节" +
         " · " + (map.mtime || "-");
     box.setAttribute("data-report", map.name || "");
-}
-
-// shell 单引号转义: 把任意字符串安全拼进复制出来的 sh 命令
-function shSingleQuote(text) {
-    return "'" + String(text).replace(/'/g, "'\\''") + "'";
 }
 
 // 复制任意纯文本: clipboard 优先，WebView 不支持时退回 execCommand

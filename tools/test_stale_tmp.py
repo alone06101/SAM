@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""过期 tmp 清理回归: watchdog.sh cleanup_stale_tmp() 静态+动态
+
+覆盖:
+  1. 静态: watchdog.sh 定义 cleanup_stale_tmp()，覆盖 install.warn / service.abnormal /
+     diag.view（30 天）与 backup.stamp / backup.retry.stamp（7 天），循环体每轮调用
+  2. 动态: 抽取函数到沙盒 tmp 目录执行：
+     - 5 类过期文件全部被删，逐文件日志 + 汇总「守护: 清理 5 个过期 tmp 文件」
+     - 5 个新文件全部保留且不写日志
+     - backup.stamp 20 天（≥7 且 <30）被删，diag.view 20 天（<30 天）保留
+     - service.abnormal 40 天但无 desc-watchdog-missing 标记保留
+"""
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SANDBOX = pathlib.Path('/tmp/sam_stale_tmp')
+fails = []
+
+
+def check(name, cond, detail=''):
+    if cond:
+        print(f'  [v] {name}')
+    else:
+        print(f'  [x] {name} {detail}'.rstrip())
+        fails.append(f'{name} {detail}'.strip())
+
+
+def shell():
+    for candidate in ('bash', 'mksh', 'sh'):
+        if shutil.which(candidate):
+            return candidate
+    return 'sh'
+
+
+wd_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
+
+check('watchdog.sh 定义 cleanup_stale_tmp 并每轮调用',
+      'cleanup_stale_tmp(){' in wd_src and '    cleanup_stale_tmp' in wd_src)
+check('覆盖五个文件', 'for cs_f in install.warn service.abnormal diag.view backup.stamp backup.retry.stamp; do' in wd_src)
+check('30 天与 7 天阈值', '2592000' in wd_src and '604800' in wd_src
+      and 'cs_label="30 天"' in wd_src and 'cs_label="7 天"' in wd_src)
+check('service.abnormal 需 desc-watchdog-missing 标记',
+      'if [ "${cs_f}" = "service.abnormal" ]; then' in wd_src
+      and 'grep -q "desc-watchdog-missing"' in wd_src)
+check('逐文件日志与汇总日志',
+      '守护: 清理过期 ${cs_f}(超过 ${cs_label})' in wd_src
+      and '守护: 清理 ${cs_n} 个过期 tmp 文件' in wd_src)
+check('mtime 非纯数字跳过', "''|*[!0-9]*) continue ;;" in wd_src)
+
+# --- 动态 ---
+try:
+    if SANDBOX.exists():
+        shutil.rmtree(SANDBOX)
+    (SANDBOX / 'tmp').mkdir(parents=True, exist_ok=True)
+    start = wd_src.index('cleanup_stale_tmp(){')
+    end = wd_src.index('\n}\n', start) + len('\n}\n')
+    (SANDBOX / 'fn.sh').write_text(wd_src[start:end], encoding='utf-8')
+    driver = SANDBOX / 'driver.sh'
+    driver.write_text(
+        f'TMP_PATH={SANDBOX}/tmp\n'
+        f'log(){{ echo "[$1] $2" >> "{SANDBOX}/log"; }}\n'
+        f'. {SANDBOX}/fn.sh\n'
+        'cleanup_stale_tmp\n', encoding='utf-8')
+
+    def run():
+        log_file = SANDBOX / 'log'
+        if log_file.exists():
+            log_file.unlink()
+        res = subprocess.run([shell(), str(driver)], capture_output=True, text=True, timeout=60)
+        out = log_file.read_text(encoding='utf-8') if log_file.exists() else ''
+        return res, out
+
+    now = time.time()
+    day = 86400
+
+    def mk(name, age_days, content='x\n'):
+        f = SANDBOX / 'tmp' / name
+        f.write_text(content, encoding='utf-8')
+        t = now - age_days * day
+        os.utime(f, (t, t))
+        return f
+
+    # 场景 A: 五类过期文件
+    fa = [
+        mk('install.warn', 40, 'conf-restored 2026-11-10 00:00:00 origin_lines=1 lines=129 source=default\n'),
+        mk('service.abnormal', 40, 'desc-watchdog-missing 2026-11-10 00:00:00 down=[mihomo]\n'),
+        mk('diag.view', 40, 'state=running\n'),
+        mk('backup.stamp', 8, '1790000000\n'),
+        mk('backup.retry.stamp', 8, '1790000000\n'),
+    ]
+    res, out = run()
+    check('A 退出 0', res.returncode == 0, res.stderr[-200:])
+    check('A 五个过期文件全部删除', all(not f.exists() for f in fa),
+          str([f.name for f in fa if f.exists()]))
+    check('A 逐文件日志 30 天', '守护: 清理过期 install.warn(超过 30 天)' in out
+          and '守护: 清理过期 service.abnormal(超过 30 天)' in out
+          and '守护: 清理过期 diag.view(超过 30 天)' in out, out[-300:])
+    check('A 逐文件日志 7 天', '守护: 清理过期 backup.stamp(超过 7 天)' in out
+          and '守护: 清理过期 backup.retry.stamp(超过 7 天)' in out, out[-300:])
+    check('A 汇总日志 5 个', '守护: 清理 5 个过期 tmp 文件' in out, out[-300:])
+
+    # 场景 B: 全新文件
+    fb = [mk(n, 0, 'desc-watchdog-missing 2026-12-30 00:00:00 down=[mihomo]\n' if n == 'service.abnormal' else 'x\n')
+          for n in ('install.warn', 'service.abnormal', 'diag.view', 'backup.stamp', 'backup.retry.stamp')]
+    res, out = run()
+    check('B 新文件全部保留', all(f.exists() for f in fb), str([f.name for f in fb if not f.exists()]))
+    check('B 无清理日志', '清理过期' not in out and '个过期 tmp 文件' not in out, out[-200:])
+    for f in fb:
+        f.unlink()
+
+    # 场景 C: 7 天阈值 vs 30 天阈值
+    f_stamp = mk('backup.stamp', 20, 'x\n')
+    f_diag = mk('diag.view', 20, 'x\n')
+    res, out = run()
+    check('C backup.stamp 20 天被删', not f_stamp.exists(), 'backup.stamp 仍存在')
+    check('C diag.view 20 天保留', f_diag.exists(), 'diag.view 被误删')
+    check('C 汇总 1 个', '守护: 清理 1 个过期 tmp 文件' in out, out[-200:])
+    if f_diag.exists():
+        f_diag.unlink()
+
+    # 场景 D: service.abnormal 无 desc 标记
+    f_ab = mk('service.abnormal', 40, 'other-marker 2026-11-10 00:00:00\n')
+    res, out = run()
+    check('D 无 desc 标记的 service.abnormal 保留', f_ab.exists(), 'service.abnormal 被误删')
+    check('D 不写日志', '清理过期' not in out, out[-200:])
+    if f_ab.exists():
+        f_ab.unlink()
+except Exception as exc:  # noqa: BLE001
+    check('动态段无异常', False, repr(exc))
+
+if fails:
+    print('[x] 过期 tmp 清理回归失败:')
+    for item in fails:
+        print('    -', item)
+    sys.exit(1)
+print('[√] 过期 tmp 清理回归通过: 30 天三残留 / 7 天双备份戳 / 新文件与无标记保留 / 汇总日志')

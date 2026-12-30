@@ -122,7 +122,9 @@ get_switch_state(){
         ''|'()') echo "sub_url=empty" ;;
         *) echo "sub_url=set" ;;
     esac
-    [ -n "${sub_raw}" ] && echo "sub_url_value=${sub_raw}"
+    if [ -n "${sub_raw}" ] && [ "${sub_raw}" != "()" ]; then
+        echo "sub_url_value=$(echo "${sub_raw}" | cut -c1-20)…"
+    fi
     echo "lan=${LAN_ACCESS}"
     echo "block_ipv6_dns=${BLOCK_IPV6_DNS}"
     echo "ad_block=${AD_BLOCK_ENABLE}"

@@ -172,14 +172,15 @@ check('main.js 明细块带复制 SUB_URL 模板按钮',
       'install-warn-copy' in js_src and '复制 SUB_URL 模板' in js_src
       and 'function copyPlainText' in js_src and 'SUB_URL=("")' in js_src
       and 'copyPlainText(tpl)' in js_src)
-check('watchdog.sh cleanup_stale_tmp 清理过期 install.warn/service.abnormal/diag.view',
+check('watchdog.sh cleanup_stale_tmp 清理 30 天残留与 7 天备份戳',
       'cleanup_stale_tmp(){' in watchdog_src
-      and 'for cs_f in install.warn service.abnormal diag.view; do' in watchdog_src
+      and 'for cs_f in install.warn service.abnormal diag.view backup.stamp backup.retry.stamp; do' in watchdog_src
       and 'cs_path="${TMP_PATH}/${cs_f}"' in watchdog_src
       and 'stat -c %Y "${cs_path}"' in watchdog_src
-      and '2592000' in watchdog_src
+      and '2592000' in watchdog_src and '604800' in watchdog_src
+      and 'cs_label="7 天"' in watchdog_src and 'cs_label="30 天"' in watchdog_src
       and 'grep -q "desc-watchdog-missing"' in watchdog_src
-      and '守护: 清理过期 ${cs_f}(超过 30 天)' in watchdog_src
+      and '守护: 清理过期 ${cs_f}(超过 ${cs_label})' in watchdog_src
       and '守护: 清理 ${cs_n} 个过期 tmp 文件' in watchdog_src
       and '    cleanup_stale_tmp' in watchdog_src)
 check('webui.sh switches 输出 install_warn_at / install_warn_source 独立键',
@@ -190,16 +191,19 @@ check('webui.sh switches 输出 install_warn_at / install_warn_source 独立键'
 check('webui.sh switches 输出 install_warn_origin/lines 与 sub_url_value',
       'echo "install_warn_origin=${inst_warn_origin}"' in webui_src
       and 'echo "install_warn_lines=${inst_warn_lines}"' in webui_src
-      and 'echo "sub_url_value=${sub_raw}"' in webui_src
+      and 'echo "sub_url_value=$(echo "${sub_raw}" | cut -c1-20)…"' in webui_src
+      and '[ "${sub_raw}" != "()" ]' in webui_src
       and r's/.*origin_lines=\([^ ]*\).*/\1/p' in webui_src
       and r's/.*lines=\([^ ]*\).*/\1/p' in webui_src)
 check('main.js 完全键值化并兜底 parseInstallWarn',
       'map.install_warn_source' in js_src and 'map.install_warn_at' in js_src
       and 'map.install_warn_origin' in js_src and 'map.install_warn_lines' in js_src
       and 'iwSourceByKey' in js_src and 'iwInfo' in js_src)
-check('main.js 明细块带回滚恢复命令按钮',
+check('main.js 明细块带回滚恢复命令按钮且命令不暴露订阅',
       'install-warn-fix-restore' in js_src and '复制恢复命令' in js_src
-      and 'function shSingleQuote' in js_src and 'map.sub_url_value' in js_src
+      and 'map.sub_url_value' in js_src
+      and 'SAM-backup' in js_src and 'ls -1dt' in js_src
+      and "grep -m1 '^SUB_URL='" in js_src
       and 'awk -v v=' in js_src and 'print v; next' in js_src)
 check('main.js 明细块带复制修复命令按钮并排',
       'install-warn-fix' in js_src and '复制修复命令' in js_src
@@ -271,8 +275,20 @@ try:
     check('switches 动态输出 install_warn_origin 与 install_warn_lines',
           'install_warn_origin=1' in sw.stdout
           and 'install_warn_lines=129' in sw.stdout, sw.stdout[-300:])
-    check('switches 动态输出 sub_url_value',
-          'sub_url_value=' in sw.stdout, sw.stdout[-40])
+    check('switches 空订阅时不输出 sub_url_value',
+          'sub_url_value=' not in sw.stdout and 'sub_url=empty' in sw.stdout, sw.stdout[-80])
+    # SUB_URL 非空时 sub_url_value 只回显遮蔽前缀，完整 token 不出现
+    sc_file = SANDBOX / 'setting.conf'
+    sc_orig = sc_file.read_text(encoding='utf-8')
+    sc_file.write_text(sc_orig.replace('SUB_URL=()', 'SUB_URL=("https://example.com/sub?token=abcdef1234567890")'),
+                       encoding='utf-8')
+    sw3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'switches'],
+                         capture_output=True, text=True, timeout=120)
+    check('switches 动态输出遮蔽 sub_url_value',
+          'sub_url_value=' in sw3.stdout and 'abcdef1234567890' not in sw3.stdout, sw3.stdout[-200:])
+    check('switches 非空订阅 sub_url=set',
+          'sub_url=set' in sw3.stdout, sw3.stdout[-200:])
+    sc_file.write_text(sc_orig, encoding='utf-8')
     iw_file.unlink()
     sw2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'switches'],
                          capture_output=True, text=True, timeout=120)

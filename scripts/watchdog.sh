@@ -86,7 +86,7 @@ rotate_all_logs(){
 cleanup_stale_tmp(){
     cs_now=$(date +%s)
     cs_n=0
-    for cs_f in install.warn service.abnormal diag.view; do
+    for cs_f in install.warn service.abnormal diag.view backup.stamp backup.retry.stamp; do
         cs_path="${TMP_PATH}/${cs_f}"
         [ -f "${cs_path}" ] || continue
         if [ "${cs_f}" = "service.abnormal" ]; then
@@ -96,10 +96,20 @@ cleanup_stale_tmp(){
         case "${cs_mtime}" in
             ''|*[!0-9]*) continue ;;
         esac
-        if [ $((cs_now - cs_mtime)) -ge 2592000 ]; then
+        case "${cs_f}" in
+            backup.stamp|backup.retry.stamp)
+                cs_limit=604800
+                cs_label="7 天"
+                ;;
+            *)
+                cs_limit=2592000
+                cs_label="30 天"
+                ;;
+        esac
+        if [ $((cs_now - cs_mtime)) -ge ${cs_limit} ]; then
             rm -f "${cs_path}" 2> /dev/null
             cs_n=$((cs_n + 1))
-            log "i" "守护: 清理过期 ${cs_f}(超过 30 天)"
+            log "i" "守护: 清理过期 ${cs_f}(超过 ${cs_label})"
         fi
     done
     if [ ${cs_n} -gt 0 ]; then
@@ -325,6 +335,12 @@ while true; do
 
     if [ $((loop_count % 2)) -eq 0 ]; then
         rotate_all_logs
+    fi
+
+    # 每 12 轮(约 60 秒)刷一次 module.prop 描述段，避免同步覆盖后描述段空窗
+    if [ $((loop_count % 12)) -eq 0 ]; then
+        if [ -x /system/bin/sh ]; then desc_sh=/system/bin/sh; else desc_sh=sh; fi
+        SAM_DESC_NO_SPAWN=1 ${desc_sh} "${SCRIPTS_PATH}/update/desc.sh" > /dev/null 2>&1
     fi
 
     cleanup_stale_tmp

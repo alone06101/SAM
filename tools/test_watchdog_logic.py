@@ -19,6 +19,11 @@ check('LOG_MAX_SIZE=102400', 'LOG_MAX_SIZE=102400' in wd)
 check('退避比较带默认值', wd.count('BACKOFF_ROUNDS:-6') >= 3, str(wd.count('BACKOFF_ROUNDS:-6')))
 check('三服务退避变量', all(k in wd for k in ('sd_backoff', 'agh_backoff', 'mihomo_backoff')))
 
+check('每 12 轮刷新 module.prop 描述段',
+      'loop_count % 12' in wd and 'update/desc.sh' in wd
+      and 'SAM_DESC_NO_SPAWN=1 ${desc_sh}' in wd
+      and 'desc_sh=/system/bin/sh' in wd)
+check('cleanup_stale_tmp 每轮调用', '    cleanup_stale_tmp' in wd and 'cleanup_stale_tmp(){' in wd)
 check('watchdog 单实例锁', 'sam_lock_acquire "watchdog_instance" 2 || exit 0' in wd)
 check('退出信号释放锁', 'sam_lock_release "watchdog_instance"' in wd)
 check('心跳文件', 'watchdog.heartbeat' in wd)

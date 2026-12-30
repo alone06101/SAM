@@ -1,3 +1,12 @@
+# 2026.09.07.24
+## 每 12 轮刷描述段 / 订阅遮蔽 + 备份取原值恢复 / 独立 test_stale_tmp 回归
+- `scripts/watchdog.sh`：循环体加 `if [ $((loop_count % 12)) -eq 0 ]`（约 60 秒）执行 `SAM_DESC_NO_SPAWN=1 ${desc_sh} "${SCRIPTS_PATH}/update/desc.sh"`（`desc_sh` 优先 `/system/bin/sh`，否则 `sh`），同步覆盖 module.prop 后描述段不用等 service restart
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：追加 `backup.stamp` / `backup.retry.stamp`（阈值 `604800` = 7 天，`cs_label="7 天"`；其余仍 `2592000` = 30 天），日志改为 `守护: 清理过期 ${cs_f}(超过 ${cs_label})`
+- `scripts/webui.sh`：`sub_url_value` 改为遮蔽回显 `$(echo "${sub_raw}" | cut -c1-20)…`，且 `SUB_URL=()` 空订阅时不输出该键
+- `webroot/js/main.js`：删掉 `shSingleQuote()`；恢复命令改为 `b=$(ls -1dt /data/adb/SAM-backup/*/setting.conf 2>/dev/null | head -n 1); … awk -v v="$(grep -m1 '^SUB_URL=' "$b")" …`，命令本身不出现订阅内容
+- 新增 `tools/test_stale_tmp.py`（静态 + 沙盒动态：5 类过期文件删除+逐文件日志+汇总、新文件保留、7 天/30 天阈值分界、无 desc 标记 service.abnormal 保留）；`.github/workflows/check.yml` 增至 19 套并重编号
+- 回归: `test_diag_view.py` 更新 cleanup_stale_tmp/遮蔽/恢复命令断言并加动态遮蔽断言；`test_watchdog_logic.py` 增每 12 轮 desc.sh 与 cleanup_stale_tmp 调用断言
+
 # 2026.09.07.23
 ## 键值完全化 / 回滚恢复命令按钮 / cleanup_stale_tmp 统一清理
 - `scripts/webui.sh` `get_switch_state()`：再增 `install_warn_origin`、`install_warn_lines` 两个键，另输出 `sub_url_value=<SUB_URL 原值>`（非空时）
