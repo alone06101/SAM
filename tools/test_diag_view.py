@@ -9,6 +9,7 @@
   5. 动态: 沙盒执行 diagnose.sh --view 输出 12 个键，conclusion 非空
   6. 动态: diagnose.sh --view 3 走 watch 分支，watch_sec=3 且 v6_delta 为数字
   7. 动态: 关闭 MIHOMO_ENABLE 后该服务算 services_disabled 而非 services_down
+  8. 动态: desc.sh 在 module.prop 写入 🩺守护 状态段
 """
 import pathlib
 import re
@@ -80,6 +81,17 @@ check('main.js 调用 webui.sh diagview', 'webui.sh diagview' in js_src)
 check('main.js 初始化调用 updateDiagView', 'updateDiagView();' in js_src)
 check('main.js 初始化调用 updateSwitchState', 'updateSwitchState();' in js_src)
 check('main.js 采样按钮传 15 秒', 'updateDiagView(15)' in js_src)
+check('监控页有取证按钮', 'id="diag-collect-action"' in html_src)
+check('监控页有复制按钮', 'id="diag-copy-action"' in html_src)
+check('监控页有取证结果行', 'id="diag-collect-result"' in html_src)
+check('main.js 定义 collectDiagnose', 'function collectDiagnose(' in js_src)
+check('main.js 调 collect share', 'webui.sh collect share' in js_src)
+check('main.js 定义 copyDiagConclusion', 'function copyDiagConclusion(' in js_src)
+check('main.js 走 clipboard', 'navigator.clipboard' in js_src)
+check('main.js 有 execCommand 回退', 'execCommand("copy")' in js_src)
+desc_src = (REPO / 'scripts' / 'update' / 'desc.sh').read_text(encoding='utf-8')
+check('desc.sh 有守护段', '🩺守护: ' in desc_src)
+check('desc.sh 按 watchdog 进程判定', 'pgrep -f "${SCRIPTS_PATH}/watchdog.sh"' in desc_src)
 
 # --- 动态断言 ---
 try:
@@ -120,6 +132,14 @@ try:
     check('默认 services_disabled=0', base_dis == 0, f'dis={base_dis}')
     check('禁用后 disabled=1', dis == 1, f'dis={dis}')
     check('未启用服务不计入 down', down <= base_down, f'base_down={base_down} down={down}')
+
+    # desc.sh 在沙盒里执行后 module.prop 应带上守护状态段
+    desc = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
+                          capture_output=True, text=True, timeout=120)
+    check('desc.sh 退出 0', desc.returncode == 0, desc.stderr[-300:])
+    prop = (SANDBOX / 'module.prop').read_text(encoding='utf-8')
+    check('desc.sh 写入 🩺守护 段', '🩺守护: ' in prop, prop[-200:])
+    check('desc.sh 守护状态二选一', ('[存活]' in prop) or ('[缺失]' in prop), prop[-200:])
     check('down+disabled 不超过 3 个服务', base_down + base_dis <= 3 and down + dis <= 3,
           f'base={base_down}+{base_dis} now={down}+{dis}')
 finally:

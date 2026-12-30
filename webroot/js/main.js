@@ -260,6 +260,18 @@ async function monitorControls(text) {
             updateDiagView(15);
         });
     }
+    const diagCollectBtn = document.getElementById("diag-collect-action");
+    if (diagCollectBtn) {
+        diagCollectBtn.addEventListener('click', () => {
+            collectDiagnose();
+        });
+    }
+    const diagCopyBtn = document.getElementById("diag-copy-action");
+    if (diagCopyBtn) {
+        diagCopyBtn.addEventListener('click', () => {
+            copyDiagConclusion();
+        });
+    }
     updateDiagView();
     updateSwitchState();
     
@@ -311,4 +323,42 @@ async function updateDiagView(watchSec) {
         " · 心跳 " + (map.heartbeat_age || "-") + "s" +
         " · 服务停止 " + (map.services_down || "?") +
         " · 未启用 " + (map.services_disabled || "0");
+}
+
+// 一键取证: 生成报告并导出到 /sdcard/Download(collect.sh share)
+async function collectDiagnose() {
+    const box = document.getElementById("diag-collect-result");
+    if (box) box.textContent = "取证: 正在生成报告......";
+    const out = await exec(`su -c "${scripts_path}/webui.sh collect share"`);
+    const lines = (out.stdout || "").trim().split("\n").filter(Boolean);
+    const exported = lines.find(line => line.indexOf("已导出到:") === 0);
+    if (box) box.textContent = exported || ("取证: " + (lines.pop() || "已完成"));
+    showToast(exported ? "取证报告已导出到下载目录" : "取证完成，见诊断卡");
+}
+
+// 复制诊断结论: clipboard 优先，WebView 不支持时退回 execCommand
+async function copyDiagConclusion() {
+    const cbox = document.getElementById("diag-conclusion");
+    const v6box = document.getElementById("diag-v6");
+    const text = (cbox ? cbox.textContent : "") + "\n" + (v6box ? v6box.textContent : "");
+    let done = false;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            done = true;
+        }
+    } catch (e) {}
+    if (!done) {
+        try {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            done = document.execCommand("copy");
+            document.body.removeChild(area);
+        } catch (e) {}
+    }
+    showToast(done ? "结论已复制" : "复制失败：请长按结论文本手动选择");
 }

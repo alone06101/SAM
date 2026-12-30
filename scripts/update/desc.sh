@@ -45,6 +45,8 @@ out_content+=" 🛡️IPv6DNS: "
 [ "${BLOCK_IPV6_DNS}" = true ] && out_content+="[已阻断]" || out_content+="[放行]"
 out_content+=" ⏰定时: "
 [ ${CRONTAB_ENABLE} = true ] && out_content+="[已启用]" || out_content+="[已禁用]"
+out_content+=" 🩺守护: "
+pgrep -f "${SCRIPTS_PATH}/watchdog.sh" >/dev/null 2>&1 && out_content+="[存活]" || out_content+="[缺失]"
 
 out_content+=" 📢注意: 所有服务默认账号和密码都是root"
 

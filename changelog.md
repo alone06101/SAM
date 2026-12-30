@@ -1,3 +1,10 @@
+# 2026.09.07.5
+## 新增能力
+- 监控页诊断卡补「取证」按钮: 一键跑 `collect.sh share`，生成报告并把副本导到 `/sdcard/Download`，导出路径直接显示在卡片上
+- 监控页诊断卡补「复制」按钮: 复制「结论 + IPv6 阻断/心跳/服务停止/未启用」整段文本，优先 `navigator.clipboard`，WebView 不支持时退回 `execCommand("copy")`
+- 模块描述新增 `🩺守护: [存活]/[缺失]` 段，按 `pgrep -f SCRIPTS_PATH/watchdog.sh` 判定，KernelSU 模块页一眼看出守护是否在跑
+- `tools/test_diag_view.py` 扩展: 断言取证/复制按钮与函数、`collect share` 调用、`navigator.clipboard`、`execCommand` 回退，并在沙盒实跑 `desc.sh` 验证 `🩺守护` 段落盘
+
 # 2026.09.07.4
 ## 新增能力
 - 诊断结论上监控页: `diagnose.sh --view [秒]` 轻量模式只输出 `key=value` 结论集(状态/服务停止数/守护存活/心跳年龄/boot_count 对比/启动失败次数/WiFi 黑名单停止次数/同类进程存活/IPv6 阻断计数与增量/结论首行)，不打印全量报告
