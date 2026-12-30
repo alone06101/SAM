@@ -12,6 +12,10 @@ SMARTDNS_TTL_DEFAULT=600
 SMARTDNS_TTL_FLOOR=60
 SMARTDNS_TTL_CEIL=86400
 
+# service.sh start 清空 tmp 时要保留的文件名清单(空格分隔): 这些戳跨重启仍可见
+# 缺项或变量为空时 service.sh 内回落到内置默认(cleanup.stamp desc-fail.stamp install.warn)
+TMP_KEEP_LIST="cleanup.stamp desc-fail.stamp install.warn"
+
 # 语法自检用哪个解释器
 # 设备上 /system/bin/sh 就是 mksh，SUB_URL=() 这类数组赋值是合法语法；
 # 开发机/CI 的 /bin/sh 常是 dash，遇到数组会直接报 Syntax error "(" unexpected，

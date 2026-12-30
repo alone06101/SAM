@@ -442,6 +442,10 @@ diag_view(){
     v_cleanup_count="0"
     v_cleanup_names="none"
     v_cleanup_full="none"
+    v_cleanup_boot="none"
+    v_cleanup_same_boot=0
+    v_cleanup_truncated=0
+    v_cleanup_hidden=0
     v_cleanup_raw="none"
     v_cleanup_age="none"
     v_desc_fail="none"
@@ -452,6 +456,7 @@ diag_view(){
         v_cleanup_names=$(sed -n 's/.*cleanup_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_raw=$(head -n 1 "${TMP_PATH}/cleanup.stamp" 2> /dev/null)
         v_cleanup_full=$(sed -n 's/.*cleanup_full=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_boot=$(sed -n 's/.*cleanup_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
         [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
@@ -471,6 +476,25 @@ diag_view(){
     case "${v_desc_fail}" in
         ''|none|*[!0-9]*) v_desc_fail_age="none" ;;
         *) v_desc_fail_age=$((v_view_at - v_desc_fail)); [ ${v_desc_fail_age} -lt 0 ] && v_desc_fail_age=0 ;;
+    esac
+    # 名单截断标记: cleanup_names 形如 a,b,c(+N) → truncated=1 hidden=N
+    case "${v_cleanup_names}" in
+        *"(+"*)
+            v_cleanup_truncated=1
+            v_cleanup_hidden=$(printf '%s' "${v_cleanup_names}" | sed -n 's/.*(+\([0-9]*\)).*/\1/p')
+            case "${v_cleanup_hidden}" in ''|*[!0-9]*) v_cleanup_hidden=0 ;; esac
+            ;;
+        *)
+            v_cleanup_truncated=0
+            v_cleanup_hidden=0
+            ;;
+    esac
+    # 本次开机标记: cleanup_boot 与当前 tmp/boot.count 相等才为 1
+    v_boot_file=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
+    case "${v_boot_file}" in ''|*[!0-9]*) v_boot_file="none" ;; esac
+    case "${v_cleanup_boot}" in
+        ''|none|*[!0-9]*) v_cleanup_same_boot=0 ;;
+        *) if [ "${v_cleanup_boot}" = "${v_boot_file}" ]; then v_cleanup_same_boot=1; else v_cleanup_same_boot=0; fi ;;
     esac
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
@@ -493,6 +517,10 @@ cleanup_count=${v_cleanup_count}
 cleanup_names=${v_cleanup_names}
 cleanup_raw=${v_cleanup_raw}
 cleanup_full=${v_cleanup_full}
+cleanup_boot=${v_cleanup_boot}
+cleanup_same_boot=${v_cleanup_same_boot}
+cleanup_names_truncated=${v_cleanup_truncated}
+cleanup_hidden=${v_cleanup_hidden}
 cleanup_age=${v_cleanup_age}
 desc_fail_at=${v_desc_fail}
 desc_fail_age=${v_desc_fail_age}

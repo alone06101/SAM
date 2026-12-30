@@ -1,3 +1,11 @@
+# 2026.09.07.28
+## 清理戳记录本次开机 / TMP_KEEP_LIST 名单化含 install.warn / 截断与省略项数可读 / 监控卡本次开机标记
+- `scripts/setting.sh` 新增 `TMP_KEEP_LIST="cleanup.stamp desc-fail.stamp install.warn"`；`scripts/service.sh` start 按 `${TMP_KEEP_LIST:-}` 循环 mv `.keep.` → `rm -rf ${TMP_PATH}/*` → 循环 mv 回，变量为空回落内置默认三项（install.warn 自此跨重启可见）
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：写戳行新增 `cleanup_boot=<tmp/boot.count 值>`（读不到写 none）
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_boot`、`cleanup_same_boot`（与当前 tmp/boot.count 相等为 1）、`cleanup_names_truncated`、`cleanup_hidden`（解析 a,b,c(+N) 取 N），`--view` 键 25→29
+- `webroot/js/main.js`：上次清理行在 `cleanup_same_boot=1` 时追加「本次开机」；明细在 `cleanup_names_truncated=1` 时追加「（短表省略 N 项）」
+- 回归: `test_diag_view.py` `KEYS` 25→29，增开机标记（同 boot=1、boot.count 变化=0、缺 boot.count=0）、(+2)→cleanup_hidden=2、无戳回落断言；`test_stale_tmp.py` 增场景 G（cleanup_boot=140、2 项不截断）；`test_tmp_persist.py` 重写为名单化三场景（默认三项 / 自定义短名单 / 空变量回落）
+
 # 2026.09.07.27
 ## tmp 两戳跨重启保留 / 名单截断+cleanup_full / 监控卡相对时间+复制清理原文 / 报告头描述刷新失败行
 - `scripts/service.sh` start 分支：先 `mv` `cleanup.stamp`/`desc-fail.stamp` 成 `.keep.<名>`（`*` 不匹配隐藏文件），`rm -rf ${TMP_PATH}/*` 后再 `mv` 回来 → 上次清理与描述刷新失败记录跨重启存活

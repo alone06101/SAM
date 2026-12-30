@@ -126,7 +126,10 @@ cleanup_stale_tmp(){
             cs_short=$(printf '%s' "${cs_full}" | awk -F, '{s=""; for(i=1;i<=6 && i<=NF;i++){s=(s=="")?$i:(s","$i)}; print s}')
             cs_names="${cs_short}(+$((cs_n - 6)))"
         fi
-        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s cleanup_full=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" "${cs_full}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
+        # 记下这次清理发生在哪次开机(boot.count)，监控卡据此打「本次开机」标记
+        cs_boot=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
+        case "${cs_boot}" in ''|*[!0-9]*) cs_boot="none" ;; esac
+        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s cleanup_full=%s cleanup_boot=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" "${cs_full}" "${cs_boot}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
     fi
 }
 

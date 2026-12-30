@@ -505,14 +505,17 @@ async function updateDiagView(watchSec, fromCache) {
             const cLabel = pad2(cTime.getMonth() + 1) + "-" + pad2(cTime.getDate()) + " " +
                 pad2(cTime.getHours()) + ":" + pad2(cTime.getMinutes());
             const cRel = relText(map.cleanup_age);
+            const cBoot = (map.cleanup_same_boot === "1") ? " · 本次开机" : "";
             cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel +
-                (cRel ? "（距今 " + cRel + "）" : "") + " ▸";
+                (cRel ? "（距今 " + cRel + "）" : "") + cBoot + " ▸";
             cleanBox.classList.add("clickable");
             cleanBox.onclick = () => { if (cleanDetail) cleanDetail.classList.toggle("show"); };
             if (cleanNames) {
                 const cFull = (map.cleanup_full && map.cleanup_full !== "none") ? map.cleanup_full : map.cleanup_names;
                 const cNames = (cFull && cFull !== "none") ? cFull.split(",").join(" / ") : "-";
-                cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames +
+                const cHidden = (map.cleanup_names_truncated === "1")
+                    ? "（短表省略 " + (map.cleanup_hidden || "0") + " 项）" : "";
+                cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames + cHidden +
                     " · 原文: " + (map.cleanup_raw || "-");
             }
             if (cleanCopy) {

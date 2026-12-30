@@ -34,7 +34,8 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
-        'cleanup_full', 'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
+        'cleanup_full', 'cleanup_boot', 'cleanup_same_boot', 'cleanup_names_truncated',
+        'cleanup_hidden', 'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -118,6 +119,7 @@ check('main.js 调 collect last', 'webui.sh collect last' in js_src)
 check('main.js 初始化调用 updateCollectLast', 'updateCollectLast();' in js_src)
 collect_src = (REPO / 'scripts' / 'collect.sh').read_text(encoding='utf-8')
 service_src = (REPO / 'scripts' / 'service.sh').read_text(encoding='utf-8')
+setting_src = (REPO / 'scripts' / 'setting.sh').read_text(encoding='utf-8')
 check('collect.sh 有 last_report', 'last_report(){' in collect_src)
 check('collect.sh 有 last 分支', '    last)' in collect_src)
 check('collect.sh last 输出 name/size/mtime',
@@ -228,8 +230,26 @@ check('diagnose.sh --view 输出 cleanup_full/cleanup_age/desc_fail_age',
 check('watchdog.sh 名单超 6 项截断并写 cleanup_full',
       'if [ ${cs_n} -gt 6 ]; then' in watchdog_src and '(+$((cs_n - 6)))' in watchdog_src
       and 'cleanup_full=%s' in watchdog_src)
-check('service.sh start 保留 cleanup.stamp 与 desc-fail.stamp',
-      'for sr_f in cleanup.stamp desc-fail.stamp; do' in service_src
+check('watchdog.sh 写 cleanup_boot',
+      'cleanup_boot=%s' in watchdog_src and 'cs_boot=$(cat "${TMP_PATH}/boot.count"' in watchdog_src
+      and 'cs_boot="none"' in watchdog_src)
+check('setting.sh 有 TMP_KEEP_LIST 常量含 install.warn',
+      'TMP_KEEP_LIST="cleanup.stamp desc-fail.stamp install.warn"' in setting_src)
+check('service.sh 用 TMP_KEEP_LIST 并带默认回落',
+      'sr_keep="${TMP_KEEP_LIST:-}"' in service_src
+      and 'sr_keep="cleanup.stamp desc-fail.stamp install.warn"' in service_src
+      and 'for sr_f in ${sr_keep}; do' in service_src)
+check('main.js 本次开机标记与短表省略提示',
+      'cleanup_same_boot' in js_src and '本次开机' in js_src
+      and 'cleanup_names_truncated' in js_src and 'cleanup_hidden' in js_src
+      and '短表省略' in js_src)
+check('diagnose.sh --view 输出开机标记与截断键',
+      'cleanup_boot=${v_cleanup_boot}' in diag_src and 'cleanup_same_boot=${v_cleanup_same_boot}' in diag_src
+      and 'cleanup_names_truncated=${v_cleanup_truncated}' in diag_src
+      and 'cleanup_hidden=${v_cleanup_hidden}' in diag_src)
+check('service.sh start 按 TMP_KEEP_LIST 保留并回挪',
+      'sr_keep="${TMP_KEEP_LIST:-}"' in service_src
+      and 'for sr_f in ${sr_keep}; do' in service_src
       and '.keep.${sr_f}' in service_src
       and 'rm -rf ${TMP_PATH}/*' in service_src)
 check('两个报告头都有描述刷新失败行',
@@ -374,6 +394,36 @@ try:
     check('--view cleanup_full 独立取值且 cleanup_names 保留 (+1)',
           kv_clf.get('cleanup_full') == 'a,b,c,d,e,f,g'
           and kv_clf.get('cleanup_names') == 'a,b,c,d,e,f(+1)', res_clf.stdout[-300:])
+    check('--view cleanup_names_truncated=1 cleanup_hidden=1',
+          kv_clf.get('cleanup_names_truncated') == '1' and kv_clf.get('cleanup_hidden') == '1',
+          res_clf.stdout[-300:])
+    boot_file = SANDBOX / 'tmp' / 'boot.count'
+    boot_file.write_text('140\n', encoding='utf-8')
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=8 cleanup_names=a,b,c,d,e,f(+2) '
+                       'cleanup_full=a,b,c,d,e,f,g,h cleanup_boot=140\n', encoding='utf-8')
+    res_clb = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                             capture_output=True, text=True, timeout=120)
+    kv_clb = parse(res_clb.stdout)
+    check('--view cleanup_boot=140 且 cleanup_same_boot=1 (同一次开机)',
+          kv_clb.get('cleanup_boot') == '140' and kv_clb.get('cleanup_same_boot') == '1',
+          res_clb.stdout[-300:])
+    check('--view (+2) → cleanup_names_truncated=1 cleanup_hidden=2',
+          kv_clb.get('cleanup_names_truncated') == '1' and kv_clb.get('cleanup_hidden') == '2',
+          res_clb.stdout[-300:])
+    boot_file.write_text('141\n', encoding='utf-8')
+    res_clb2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                              capture_output=True, text=True, timeout=120)
+    kv_clb2 = parse(res_clb2.stdout)
+    check('boot.count 变化后 cleanup_same_boot=0',
+          kv_clb2.get('cleanup_boot') == '140' and kv_clb2.get('cleanup_same_boot') == '0',
+          res_clb2.stdout[-300:])
+    if boot_file.exists():
+        boot_file.unlink()
+    res_clb3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                              capture_output=True, text=True, timeout=120)
+    kv_clb3 = parse(res_clb3.stdout)
+    check('缺 boot.count 时 cleanup_same_boot=0',
+          kv_clb3.get('cleanup_same_boot') == '0', res_clb3.stdout[-300:])
     cl_file.write_text('cleanup_at=1790000000 cleanup_count=3 cleanup_names=diag.view,backup.stamp\n', encoding='utf-8')
     df_file = SANDBOX / 'tmp' / 'desc-fail.stamp'
     df_file.write_text('1790000123\n', encoding='utf-8')
@@ -402,6 +452,10 @@ try:
           res_cl2.stdout[-300:])
     check('无 cleanup.stamp 回落 cleanup_full=none cleanup_age=none',
           kv_cl2.get('cleanup_full') == 'none' and kv_cl2.get('cleanup_age') == 'none',
+          res_cl2.stdout[-300:])
+    check('无 cleanup.stamp 回落 cleanup_boot=none cleanup_same_boot=0 truncated=0 hidden=0',
+          kv_cl2.get('cleanup_boot') == 'none' and kv_cl2.get('cleanup_same_boot') == '0'
+          and kv_cl2.get('cleanup_names_truncated') == '0' and kv_cl2.get('cleanup_hidden') == '0',
           res_cl2.stdout[-300:])
     check('无 desc-fail.stamp 回落 desc_fail_age=none',
           kv_cl2.get('desc_fail_age') == 'none', res_cl2.stdout[-300:])

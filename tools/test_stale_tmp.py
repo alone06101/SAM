@@ -42,6 +42,8 @@ wd_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
 check('watchdog.sh 定义 cleanup_stale_tmp 并每轮调用',
       'cleanup_stale_tmp(){' in wd_src and '    cleanup_stale_tmp' in wd_src)
 check('覆盖七个文件', 'for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do' in wd_src)
+check('watchdog.sh 写 cleanup_boot',
+      'cleanup_boot=%s' in wd_src and 'cs_boot=$(cat "${TMP_PATH}/boot.count"' in wd_src)
 check('名单截断: 超 6 项写 (+N) 并另存 cleanup_full',
       'cs_full="${cs_names}"' in wd_src and 'if [ ${cs_n} -gt 6 ]; then' in wd_src
       and 'cs_names="${cs_short}(+$((cs_n - 6)))"' in wd_src
@@ -178,6 +180,18 @@ try:
           'cleanup_full=install.warn,service.abnormal,diag.view,cleanup.stamp,desc-fail.stamp,backup.stamp,backup.retry.stamp' in cs_text,
           cs_text.strip())
     check('F cleanup_count=7', 'cleanup_count=7' in cs_text, cs_text.strip())
+
+    # 场景 G: 清理戳带上 cleanup_boot(本次开机 boot.count) 且 2 项不截断
+    mk('boot.count', 0, '140\n')
+    mk('install.warn', 40, 'conf-restored 2026-11-01 00:00:00 origin_lines=1 lines=129 source=backup\n')
+    mk('backup.stamp', 8, '1790000000\n')
+    res, out = run()
+    cs_g = (SANDBOX / 'tmp' / 'cleanup.stamp').read_text(encoding='utf-8')
+    check('G cleanup_boot 写当次 boot.count=140', 'cleanup_boot=140' in cs_g, cs_g.strip())
+    check('G 2 项不截断 names 完整', 'cleanup_names=install.warn,backup.stamp' in cs_g, cs_g.strip())
+    check('G 无 (+N) 尾缀', '(+' not in cs_g.split('cleanup_names=')[1].split()[0], cs_g.strip())
+    check('G cleanup_full 与 names 同为 2 项',
+          'cleanup_full=install.warn,backup.stamp' in cs_g, cs_g.strip())
 except Exception as exc:  # noqa: BLE001
     check('动态段无异常', False, repr(exc))
 

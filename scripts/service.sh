@@ -132,12 +132,15 @@ case "$1" in
     # 启动
     start)
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
-        # 跨重启保留清理/描述失败两枚戳: 先挪成点前缀(* 不匹配隐藏文件)，rm 后挪回
-        for sr_f in cleanup.stamp desc-fail.stamp; do
+        # 跨重启保留清单(见 setting.sh 的 TMP_KEEP_LIST): 先挪成点前缀(* 不匹配隐藏文件)，rm 后挪回
+        # 变量为空/缺项时回落内置默认，避免 setting.sh 被改坏后连兜底都没有
+        sr_keep="${TMP_KEEP_LIST:-}"
+        [ -z "${sr_keep}" ] && sr_keep="cleanup.stamp desc-fail.stamp install.warn"
+        for sr_f in ${sr_keep}; do
             [ -f "${TMP_PATH}/${sr_f}" ] && mv "${TMP_PATH}/${sr_f}" "${TMP_PATH}/.keep.${sr_f}" 2> /dev/null
         done
         rm -rf ${TMP_PATH}/*
-        for sr_f in cleanup.stamp desc-fail.stamp; do
+        for sr_f in ${sr_keep}; do
             [ -f "${TMP_PATH}/.keep.${sr_f}" ] && mv "${TMP_PATH}/.keep.${sr_f}" "${TMP_PATH}/${sr_f}" 2> /dev/null
         done
         echo running > "${TMP_PATH}/service.state"
