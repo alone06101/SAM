@@ -300,6 +300,22 @@ async function monitorControls(text) {
             manualAction(cmd, label);
         });
     }
+    // 订阅提示块里的内联「重启服务」: 改完 SUB_URL 保存后不用跳服务页
+    const subRestartBtn = document.getElementById("sub-restart-action");
+    if (subRestartBtn) {
+        subRestartBtn.addEventListener('click', async () => {
+            showToast("正在重启服务......");
+            try {
+                await exec(`su -c "${scripts_path}/service.sh restart"`);
+                showToast("重启完成");
+            } catch (e) {
+                showToast("重启失败");
+            }
+            updateServiceStatus();
+            updateDiagView();
+            updateSwitchState();
+        });
+    }
     bindManualAction("manual-resume-action", "resume", "恢复运行", false);
     bindManualAction("manual-activate-action", "activate", "激活", false);
     bindManualAction("manual-uninstall-action", "uninstall", "立即卸载", true);
@@ -342,6 +358,9 @@ async function updateSwitchState() {
         " · 局域网: " + (map.lan || "-") +
         " · IPv6DNS: " + (map.block_ipv6_dns || "-") +
         " · 订阅: " + subText;
+    if (map.install_warn) {
+        box.innerHTML += ' <span class="warn-text">· 上次安装配置曾被回填</span>';
+    }
     const subTipBox = document.getElementById("diag-sub-tip");
     if (subTipBox) {
         box.classList.toggle("clickable", subEmpty);

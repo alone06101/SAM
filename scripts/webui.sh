@@ -128,6 +128,8 @@ get_switch_state(){
     echo "service_state=$(cat "${TMP_PATH}/service.state" 2> /dev/null)"
     echo "uptime=$(date +%s)"
     echo "heartbeat=$(cat "${TMP_PATH}/watchdog.heartbeat" 2> /dev/null)"
+    inst_warn=$(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)
+    [ -n "${inst_warn}" ] && echo "install_warn=${inst_warn}"
 }
 
 # 添加指令

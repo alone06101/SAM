@@ -141,6 +141,14 @@ check('diagnose.sh 全量报告写缺失服务与订阅',
       'kv "缺失服务(已启用未运行)"' in diag_src and 'full_down_names' in diag_src)
 check('collect.sh 报告头写缺失服务与订阅',
       'echo "缺失服务: ${collect_down:-无}"' in collect_src and 'echo "mihomo 订阅: ' in collect_src)
+check('collect.sh 报告头写 setting.conf 行数与状态',
+      'setting.conf 行数: ${collect_conf_lines:-0}' in collect_src
+      and 'setting.conf 状态: 有过坏文件(setting.conf.broken)' in collect_src)
+check('webui.sh switches 输出 install_warn',
+      'install.warn' in webui_src and 'install_warn=${inst_warn}' in webui_src)
+check('订阅提示块含内联重启按钮', 'id="sub-restart-action"' in html_src)
+check('main.js 绑定内联重启并显示回填提示',
+      'sub-restart-action' in js_src and '上次安装配置曾被回填' in js_src and 'map.install_warn' in js_src)
 check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
 check('main.js 订阅空时点击展开提示',
       'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
@@ -299,6 +307,8 @@ try:
     report_text = reports[-1].read_text(encoding='utf-8') if reports else ''
     check('collect 报告头含缺失服务行', '缺失服务: ' in report_text, report_text[:300])
     check('collect 报告头含 mihomo 订阅行', 'mihomo 订阅: ' in report_text, report_text[:300])
+    check('collect 报告头含 setting.conf 行数行', 'setting.conf 行数: ' in report_text, report_text[:300])
+    check('collect 报告头含 setting.conf 状态行', 'setting.conf 状态: ' in report_text, report_text[:300])
     last = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'last'],
                           capture_output=True, text=True, timeout=120)
     kv_last = parse(last.stdout)

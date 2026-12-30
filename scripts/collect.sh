@@ -171,6 +171,13 @@ do_collect(){
             ''|'()') echo "mihomo 订阅: 未填写(SUB_URL 为空) → mihomo 无法启动" ;;
             *) echo "mihomo 订阅: 已配置" ;;
         esac
+        collect_conf_lines="$(wc -l < "${MODULE_PATH}/setting.conf" 2>/dev/null | tr -d ' ')"
+        echo "setting.conf 行数: ${collect_conf_lines:-0}"
+        if [ -f "${MODULE_PATH}/setting.conf.broken" ]; then
+            echo "setting.conf 状态: 有过坏文件(setting.conf.broken)"
+        else
+            echo "setting.conf 状态: 正常"
+        fi
     } >> "${REPORT}"
 
     section "服务状态与取证标记"

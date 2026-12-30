@@ -159,6 +159,9 @@ try:
           'setting.conf.default' in customize_src and 'cp -f "${MODPATH}/setting.conf" "${MODPATH}/setting.conf.default"' in customize_src)
     check('customize.sh 坏配置留证 .broken', 'setting.conf.broken' in customize_src)
     check('customize.sh 无备份时回退默认配置', '已回退为包内默认配置' in customize_src)
+    check('customize.sh 回填写 tmp/install.warn',
+          'tmp/install.warn' in customize_src and 'conf-restored' in customize_src
+          and 'source=backup' in customize_src and 'source=default' in customize_src)
     check('customize.sh 自检在安装完成之前',
           customize_src.index('setting_line_count') < customize_src.index('安装完成'))
     conf_lines = (REPO / 'setting.conf').read_text(encoding='utf-8').splitlines()
@@ -201,6 +204,9 @@ try:
           (tmpmod / 'setting.conf.broken').is_file()
           and (tmpmod / 'setting.conf.broken').read_text(encoding='utf-8').strip() == 'SMARTDNS_DUALSTACK=true',
           str(tmpmod / 'setting.conf.broken'))
+    iwarn = tmpmod / 'tmp' / 'install.warn'
+    check('自检: 回填写 tmp/install.warn', iwarn.is_file() and 'source=backup' in iwarn.read_text(encoding='utf-8'),
+          iwarn.read_text(encoding='utf-8') if iwarn.is_file() else 'missing')
     shutil.rmtree(bak, ignore_errors=True)
     shutil.rmtree(tmpmod, ignore_errors=True)
 

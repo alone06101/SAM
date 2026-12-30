@@ -1,3 +1,10 @@
+# 2026.09.07.18
+## 内联重启 / 报告头行数 / 安装回填提示
+- WebUI 订阅提示块 `#diag-sub-tip` 内加内联「重启服务」按钮 `#sub-restart-action`（`service.sh restart` 后刷新服务状态/诊断结论/开关行，不用跳服务页）
+- `scripts/collect.sh` 报告信息头再补 `setting.conf 行数:` 与 `setting.conf 状态: 正常 | 有过坏文件(setting.conf.broken)`
+- `customize.sh` 自检回填时写 `tmp/install.warn`（`conf-restored <时间> origin_lines=<原行数> lines=<回填后> source=backup|default`）；`scripts/webui.sh switches` 输出 `install_warn=`；`main.js` 诊断行追加 `· 上次安装配置曾被回填`（`.warn-text`）
+- 回归: `test_diag_view.py` 增报告头行数/状态断言与内联按钮/install_warn 断言；`test_manual.py` 增 `tmp/install.warn` 静态+动态断言
+
 # 2026.09.07.17
 ## 报告头补齐 / 默认兜底 / 订阅指引
 - `scripts/diagnose.sh`: 新增 `down_names_now()`（算已启用且未运行的服务名，`pidof` + 完整路径兜底）；无参全量报告头增 `缺失服务(已启用未运行)` 与 `mihomo 订阅` 两行

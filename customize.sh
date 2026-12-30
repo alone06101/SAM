@@ -123,6 +123,7 @@ setting_line_count(){
 conf_lines=$(setting_line_count "${MODPATH}/setting.conf")
 case "${conf_lines}" in ''|*[!0-9]*) conf_lines=0 ;; esac
 if [ "${conf_lines}" -lt 20 ]; then
+    conf_orig_lines="${conf_lines}"
     # 坏配置留证，方便事后比对丢了什么
     cp -f "${MODPATH}/setting.conf" "${MODPATH}/setting.conf.broken" 2>/dev/null
     conf_restored=""
@@ -140,12 +141,16 @@ if [ "${conf_lines}" -lt 20 ]; then
     done
     if [ -n "${conf_restored}" ]; then
         ui_print "⚠️ setting.conf 行数异常，已从备份回填: ${conf_restored} (${conf_lines} 行；坏文件已存 setting.conf.broken)"
+        mkdir -p "${MODPATH}/tmp" 2>/dev/null
+        echo "conf-restored $(date '+%Y-%m-%d %H:%M:%S') origin_lines=${conf_orig_lines} lines=${conf_lines} source=backup" > "${MODPATH}/tmp/install.warn" 2>/dev/null
     else
         default_lines=$(setting_line_count "${MODPATH}/setting.conf.default")
         case "${default_lines}" in ''|*[!0-9]*) default_lines=0 ;; esac
         if [ "${default_lines}" -ge 20 ] && cp -f "${MODPATH}/setting.conf.default" "${MODPATH}/setting.conf"; then
             conf_lines="${default_lines}"
             ui_print "⚠️ 无有效备份，已回退为包内默认配置: ${conf_lines} 行（坏文件已存 setting.conf.broken）"
+            mkdir -p "${MODPATH}/tmp" 2>/dev/null
+            echo "conf-restored $(date '+%Y-%m-%d %H:%M:%S') origin_lines=${conf_orig_lines} lines=${conf_lines} source=default" > "${MODPATH}/tmp/install.warn" 2>/dev/null
         else
             ui_print "⚠️ setting.conf 只有 ${conf_lines} 行且无可用默认配置，请在 WebUI 或手工补回订阅与开关"
         fi
