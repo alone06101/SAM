@@ -440,11 +440,22 @@ diag_view(){
     esac
     v_cleanup_at="none"
     v_cleanup_count="0"
+    v_cleanup_names="none"
+    v_cleanup_raw="none"
+    v_desc_fail="none"
     if [ -f "${TMP_PATH}/cleanup.stamp" ]; then
         v_cleanup_at=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         v_cleanup_count=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_names=$(sed -n 's/.*cleanup_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_raw=$(head -n 1 "${TMP_PATH}/cleanup.stamp" 2> /dev/null)
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
+        [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
+        [ -z "${v_cleanup_raw}" ] && v_cleanup_raw="none"
+    fi
+    if [ -f "${TMP_PATH}/desc-fail.stamp" ]; then
+        v_desc_fail=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
+        case "${v_desc_fail}" in ''|*[!0-9]*) v_desc_fail="none" ;; esac
     fi
     v_view_at=$(date +%s)
     v_view_out="state=${v_state:-unknown}
@@ -465,6 +476,9 @@ conclusion=${v_conclusion}
 abnormal=${v_abnormal}
 cleanup_at=${v_cleanup_at}
 cleanup_count=${v_cleanup_count}
+cleanup_names=${v_cleanup_names}
+cleanup_raw=${v_cleanup_raw}
+desc_fail_at=${v_desc_fail}
 view_at=${v_view_at}"
     echo "${v_view_out}"
     # 落盘缓存(tmp/diag.view): WebUI 监控页进页面时先显示上次结论，再后台实时刷新
@@ -506,6 +520,13 @@ kv "时间" "$(date '+%Y-%m-%d %H:%M:%S')"
 kv "机型/系统" "$(getprop ro.product.model) / Android $(getprop ro.build.version.release)"
 kv "模块版本" "$(grep -m1 '^version=' "${MODULE_PATH}/module.prop" 2>/dev/null | cut -d= -f2-)"
 kv "uid" "$(id -u)"
+cl_at_all=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+cl_n_all=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+if [ -n "${cl_at_all}" ]; then
+    kv "上次清理" "${cl_at_all} / ${cl_n_all:-0} 个"
+else
+    kv "上次清理" "无"
+fi
 
 # ── 1. 模块目录与运行环境 ────────────────────────────────
 sec "1. 模块目录 / 运行环境"

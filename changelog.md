@@ -1,3 +1,11 @@
+# 2026.09.07.26
+## 清理清单加 cleanup.stamp/desc-fail.stamp / 报告头上次清理 / 监控卡可点展开明细+描述刷新失败告警
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：清理清单扩到 7 个文件（新增 `cleanup.stamp`、`desc-fail.stamp`，30 天阈值）；累计清理文件名 `cs_names`（逗号分隔），`tmp/cleanup.stamp` 改 `cleanup_at=<epoch> cleanup_count=<n> cleanup_names=<a,b,c>`
+- `scripts/diagnose.sh` `diag_view()`：新增读 `cleanup_names`、`cleanup_raw`（cleanup.stamp 首行原文）与 `desc-fail.stamp` → `desc_fail_at`（缺省 none，非纯数字回落 none），输出三键
+- `scripts/diagnose.sh` 全量报告头 `kv "上次清理" "<at> / <n> 个"`（无则「无」）；`scripts/collect.sh` 报告头 `上次清理: <at> / <n> 个` 或 `上次清理: 无`
+- `webroot/index.html`：新增 `#diag-cleanup-detail`（sub-tip）与 `#diag-descfail`（danger-text）；`main.js` 监控卡「上次清理」变可点（`▸`，点击展开明细「最近清理: a / b / c · 原文: …」），`desc_fail_at` 非 none 时红色显示「描述刷新失败: 最近 MM-DD HH:MM（每 12 轮重试，失败日志 1 小时节流）」
+- 回归: `test_diag_view.py` `KEYS` 19→22（cleanup_names/cleanup_raw/desc_fail_at），增 7 文件+cleanup_names、--view 三键、报告头上次清理、diag-cleanup-detail/descfail 静态断言，动态增 cleanup_names/raw 与 desc_fail.stamp（数字→键值、非数字→none）与 collect 报告头上次清理断言；`test_stale_tmp.py` 增 7 文件+cleanup_names、A 场景五名字断言、E 场景过期 cleanup.stamp 被删重写
+
 # 2026.09.07.25
 ## 描述刷新失败兜底 / 遮蔽长度变量化+订阅 title / cleanup.stamp 与上次清理显示
 - `scripts/watchdog.sh`：12 轮 desc.sh 刷新后取 `desc_rc=$?`，非 0 时按 `tmp/desc-fail.stamp` 做 1 小时（3600 秒）节流并 `log "e" "守护: 刷新模块描述失败"`，成功清掉该戳

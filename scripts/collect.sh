@@ -178,6 +178,13 @@ do_collect(){
         else
             echo "setting.conf 状态: 正常"
         fi
+        cl_at=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        cl_n=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        if [ -n "${cl_at}" ]; then
+            echo "上次清理: ${cl_at} / ${cl_n:-0} 个"
+        else
+            echo "上次清理: 无"
+        fi
         if [ -f "${TMP_PATH}/install.warn" ]; then
             iw_line=$(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)
             iw_at=$(echo "${iw_line}" | awk '{print $2" "$3}')

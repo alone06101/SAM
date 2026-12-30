@@ -33,7 +33,8 @@ fails = []
 KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'watchdog_dead',
         'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
-        'cleanup_at', 'cleanup_count', 'view_at')
+        'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
+        'desc_fail_at', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -175,7 +176,7 @@ check('main.js 明细块带复制 SUB_URL 模板按钮',
       and 'copyPlainText(tpl)' in js_src)
 check('watchdog.sh cleanup_stale_tmp 清理 30 天残留与 7 天备份戳',
       'cleanup_stale_tmp(){' in watchdog_src
-      and 'for cs_f in install.warn service.abnormal diag.view backup.stamp backup.retry.stamp; do' in watchdog_src
+      and 'for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do' in watchdog_src
       and 'cs_path="${TMP_PATH}/${cs_f}"' in watchdog_src
       and 'stat -c %Y "${cs_path}"' in watchdog_src
       and '2592000' in watchdog_src and '604800' in watchdog_src
@@ -211,6 +212,22 @@ check('main.js 明细块带复制修复命令按钮并排',
       and 'sed -i ' in js_src and '/service.sh restart' in js_src
       and 'sub-tip-actions' in js_src)
 check('样式含 sub-tip-actions', '.sub-tip-actions {' in css_src)
+check('watchdog.sh 写 cleanup_names', 'cs_names="${cs_names},${cs_f}"' in watchdog_src
+      and 'cleanup_names=%s' in watchdog_src)
+check('diagnose.sh --view 输出 cleanup_names/raw 与 desc_fail_at',
+      'cleanup_names=${v_cleanup_names}' in diag_src and 'cleanup_raw=${v_cleanup_raw}' in diag_src
+      and 'desc_fail_at=${v_desc_fail}' in diag_src and 'desc-fail.stamp' in diag_src
+      and 'v_desc_fail="none"' in diag_src)
+check('diagnose.sh 全量报告头与 collect.sh 报告头有上次清理',
+      'kv "上次清理"' in diag_src
+      and 'echo "上次清理: ${cl_at} / ${cl_n:-0} 个"' in collect_src
+      and 'echo "上次清理: 无"' in collect_src)
+check('监控页有上次清理明细与描述刷新失败行',
+      'id="diag-cleanup-detail"' in html_src and 'id="diag-descfail"' in html_src)
+check('main.js 上次清理可点展开明细并显示描述刷新失败',
+      'diag-cleanup-detail' in js_src and 'diag-descfail' in js_src
+      and 'desc_fail_at' in js_src and 'cleanup_names' in js_src and 'cleanup_raw' in js_src
+      and 'split(",")' in js_src and '描述刷新失败' in js_src)
 check('webui.sh 遮蔽长度变量化 SUB_URL_MASK_LEN', 'SUB_URL_MASK_LEN=20' in webui_src
       and 'cut -c1-"${SUB_URL_MASK_LEN}"' in webui_src)
 check('main.js 订阅已配置带遮蔽 title', 'sub-url-mask' in js_src
@@ -310,13 +327,31 @@ try:
           sw2.stdout[-300:])
     # cleanup.stamp 动态: 有文件输出两键, 删除后回落 none/0
     cl_file = SANDBOX / 'tmp' / 'cleanup.stamp'
-    cl_file.write_text('cleanup_at=1790000000 cleanup_count=3\n', encoding='utf-8')
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=3 cleanup_names=diag.view,backup.stamp\n', encoding='utf-8')
     res_cl = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                             capture_output=True, text=True, timeout=120)
     kv_cl = parse(res_cl.stdout)
     check('--view 读 cleanup.stamp 输出 cleanup_at=1790000000 cleanup_count=3',
           kv_cl.get('cleanup_at') == '1790000000' and kv_cl.get('cleanup_count') == '3',
           res_cl.stdout[-300:])
+    check('--view 读 cleanup.stamp 输出 cleanup_names 与 cleanup_raw',
+          kv_cl.get('cleanup_names') == 'diag.view,backup.stamp'
+          and 'cleanup_names=diag.view,backup.stamp' in (kv_cl.get('cleanup_raw') or ''),
+          res_cl.stdout[-300:])
+    df_file = SANDBOX / 'tmp' / 'desc-fail.stamp'
+    df_file.write_text('1790000123\n', encoding='utf-8')
+    res_df = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                            capture_output=True, text=True, timeout=120)
+    kv_df = parse(res_df.stdout)
+    check('--view 读 desc-fail.stamp 输出 desc_fail_at=1790000123',
+          kv_df.get('desc_fail_at') == '1790000123', res_df.stdout[-300:])
+    df_file.write_text('not-a-number\n', encoding='utf-8')
+    res_df2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                             capture_output=True, text=True, timeout=120)
+    kv_df2 = parse(res_df2.stdout)
+    check('desc-fail.stamp 非数字回落 desc_fail_at=none',
+          kv_df2.get('desc_fail_at') == 'none', res_df2.stdout[-300:])
+    df_file.unlink()
     cl_file.unlink()
     res_cl2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                              capture_output=True, text=True, timeout=120)
@@ -434,6 +469,7 @@ try:
     check('collect 报告头含 setting.conf 行数行', 'setting.conf 行数: ' in report_text, report_text[:300])
     check('collect 报告头含 setting.conf 状态行', 'setting.conf 状态: ' in report_text, report_text[:300])
     check('collect 报告头含 install.warn 行', 'install.warn: ' in report_text, report_text[:300])
+    check('collect 报告头含上次清理行', '上次清理: ' in report_text, report_text[:300])
     last = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'last'],
                           capture_output=True, text=True, timeout=120)
     kv_last = parse(last.stdout)

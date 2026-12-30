@@ -41,7 +41,9 @@ wd_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
 
 check('watchdog.sh 定义 cleanup_stale_tmp 并每轮调用',
       'cleanup_stale_tmp(){' in wd_src and '    cleanup_stale_tmp' in wd_src)
-check('覆盖五个文件', 'for cs_f in install.warn service.abnormal diag.view backup.stamp backup.retry.stamp; do' in wd_src)
+check('覆盖七个文件', 'for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do' in wd_src)
+check('清理后写 cleanup_names', 'cs_names="${cs_names},${cs_f}"' in wd_src
+      and 'cleanup_names=%s' in wd_src)
 check('30 天与 7 天阈值', '2592000' in wd_src and '604800' in wd_src
       and 'cs_label="30 天"' in wd_src and 'cs_label="7 天"' in wd_src)
 check('service.abnormal 需 desc-watchdog-missing 标记',
@@ -106,9 +108,12 @@ try:
           and '守护: 清理过期 backup.retry.stamp(超过 7 天)' in out, out[-300:])
     check('A 汇总日志 5 个', '守护: 清理 5 个过期 tmp 文件' in out, out[-300:])
     cs_stamp = SANDBOX / 'tmp' / 'cleanup.stamp'
-    check('A 写出 cleanup.stamp 含 cleanup_count=5',
-          cs_stamp.exists() and 'cleanup_count=5' in cs_stamp.read_text(encoding='utf-8')
-          and 'cleanup_at=' in cs_stamp.read_text(encoding='utf-8'), 'cleanup.stamp 缺失')
+    check('A 写出 cleanup.stamp 含 cleanup_count=5 与五个名字',
+          cs_stamp.exists()
+          and 'cleanup_count=5' in cs_stamp.read_text(encoding='utf-8')
+          and 'cleanup_at=' in cs_stamp.read_text(encoding='utf-8')
+          and 'cleanup_names=install.warn,service.abnormal,diag.view,backup.stamp,backup.retry.stamp'
+              in cs_stamp.read_text(encoding='utf-8'), 'cleanup.stamp 内容不符')
 
     # 场景 B: 全新文件
     fb = [mk(n, 0, 'desc-watchdog-missing 2026-12-30 00:00:00 down=[mihomo]\n' if n == 'service.abnormal' else 'x\n')
@@ -140,6 +145,16 @@ try:
     check('D 不写日志', '清理过期' not in out, out[-200:])
     if f_ab.exists():
         f_ab.unlink()
+
+    # 场景 E: cleanup.stamp 自身超 30 天被清掉并重写
+    f_cs = mk('cleanup.stamp', 40, 'cleanup_at=1790000000 cleanup_count=9 cleanup_names=old\n')
+    res, out = run()
+    check('E 过期 cleanup.stamp 被删并重写', f_cs.exists()
+          and 'cleanup_names=cleanup.stamp' in f_cs.read_text(encoding='utf-8')
+          and 'cleanup_count=1' in f_cs.read_text(encoding='utf-8'), 'cleanup.stamp 未重写')
+    check('E 过期 cleanup.stamp 计入清理日志',
+          '守护: 清理过期 cleanup.stamp(超过 30 天)' in out
+          and '守护: 清理 1 个过期 tmp 文件' in out, out[-300:])
 except Exception as exc:  # noqa: BLE001
     check('动态段无异常', False, repr(exc))
 

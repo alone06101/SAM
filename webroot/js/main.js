@@ -485,6 +485,7 @@ async function updateDiagView(watchSec, fromCache) {
         " · 服务停止 " + (map.services_down || "?") +
         " · 未启用 " + (map.services_disabled || "0") + abnormalText;
     const cleanBox = document.getElementById("diag-cleanup");
+    const cleanDetail = document.getElementById("diag-cleanup-detail");
     if (cleanBox) {
         const cAt = map.cleanup_at;
         if (cAt && cAt !== "none" && cAt !== "") {
@@ -492,9 +493,29 @@ async function updateDiagView(watchSec, fromCache) {
             const pad2 = (n) => String(n).padStart(2, "0");
             const cLabel = pad2(cTime.getMonth() + 1) + "-" + pad2(cTime.getDate()) + " " +
                 pad2(cTime.getHours()) + ":" + pad2(cTime.getMinutes());
-            cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel;
+            cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel + " ▸";
+            cleanBox.classList.add("clickable");
+            cleanBox.onclick = () => { if (cleanDetail) cleanDetail.classList.toggle("show"); };
+            if (cleanDetail) {
+                const cNames = (map.cleanup_names && map.cleanup_names !== "none")
+                    ? map.cleanup_names.split(",").join(" / ") : "-";
+                cleanDetail.textContent = "最近清理: " + cNames + " · 原文: " + (map.cleanup_raw || "-");
+            }
         } else {
             cleanBox.textContent = "上次清理: 无";
+            cleanBox.classList.remove("clickable");
+            cleanBox.onclick = null;
+        }
+    }
+    const dfBox = document.getElementById("diag-descfail");
+    if (dfBox) {
+        const dAt = map.desc_fail_at;
+        if (dAt && dAt !== "none" && dAt !== "") {
+            const dTime = new Date(parseInt(dAt, 10) * 1000);
+            const pad3 = (n) => String(n).padStart(2, "0");
+            dfBox.textContent = "描述刷新失败: 最近 " + pad3(dTime.getMonth() + 1) + "-" + pad3(dTime.getDate()) + " " + pad3(dTime.getHours()) + ":" + pad3(dTime.getMinutes()) + "（每 12 轮重试，失败日志 1 小时节流）";
+        } else {
+            dfBox.textContent = "";
         }
     }
 }

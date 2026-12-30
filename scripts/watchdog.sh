@@ -86,7 +86,8 @@ rotate_all_logs(){
 cleanup_stale_tmp(){
     cs_now=$(date +%s)
     cs_n=0
-    for cs_f in install.warn service.abnormal diag.view backup.stamp backup.retry.stamp; do
+    cs_names=""
+    for cs_f in install.warn service.abnormal diag.view cleanup.stamp desc-fail.stamp backup.stamp backup.retry.stamp; do
         cs_path="${TMP_PATH}/${cs_f}"
         [ -f "${cs_path}" ] || continue
         if [ "${cs_f}" = "service.abnormal" ]; then
@@ -109,12 +110,17 @@ cleanup_stale_tmp(){
         if [ $((cs_now - cs_mtime)) -ge ${cs_limit} ]; then
             rm -f "${cs_path}" 2> /dev/null
             cs_n=$((cs_n + 1))
+            if [ -z "${cs_names}" ]; then
+                cs_names="${cs_f}"
+            else
+                cs_names="${cs_names},${cs_f}"
+            fi
             log "i" "守护: 清理过期 ${cs_f}(超过 ${cs_label})"
         fi
     done
     if [ ${cs_n} -gt 0 ]; then
         log "i" "守护: 清理 ${cs_n} 个过期 tmp 文件"
-        printf 'cleanup_at=%s cleanup_count=%s\n' "$(date +%s)" "${cs_n}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
+        printf 'cleanup_at=%s cleanup_count=%s cleanup_names=%s\n' "$(date +%s)" "${cs_n}" "${cs_names}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
     fi
 }
 
