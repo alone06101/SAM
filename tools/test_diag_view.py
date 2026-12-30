@@ -178,6 +178,25 @@ check('watchdog.sh 清理超过 30 天的 install.warn',
       and '2592000' in watchdog_src
       and '清理过期 install.warn(超过 30 天)' in watchdog_src
       and 'rm -f "${TMP_PATH}/install.warn"' in watchdog_src)
+check('webui.sh switches 输出 install_warn_at / install_warn_source 独立键',
+      'echo "install_warn_at=${inst_warn_at}"' in webui_src
+      and 'echo "install_warn_source=${inst_warn_source}"' in webui_src
+      and 'NF>=3 {print $2" "$3}' in webui_src
+      and r's/.*source=\([^ ]*\).*/\1/p' in webui_src)
+check('main.js 优先用 install_warn_source/at 独立键并兜底 parseInstallWarn',
+      'map.install_warn_source' in js_src and 'map.install_warn_at' in js_src
+      and 'iwSourceByKey' in js_src and 'iwInfo' in js_src)
+check('main.js 明细块带复制修复命令按钮并排',
+      'install-warn-fix' in js_src and '复制修复命令' in js_src
+      and 'sed -i ' in js_src and '/service.sh restart' in js_src
+      and 'sub-tip-actions' in js_src)
+check('样式含 sub-tip-actions', '.sub-tip-actions {' in css_src)
+check('watchdog.sh 清理超过 30 天的 service.abnormal',
+      'stat -c %Y "${TMP_PATH}/service.abnormal"' in watchdog_src
+      and 'desc-watchdog-missing' in watchdog_src
+      and 'ab_mtime' in watchdog_src
+      and '清理过期 service.abnormal(超过 30 天)' in watchdog_src
+      and 'rm -f "${TMP_PATH}/service.abnormal"' in watchdog_src)
 check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
 check('main.js 订阅空时点击展开提示',
       'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
@@ -237,10 +256,16 @@ try:
                         capture_output=True, text=True, timeout=120)
     check('switches 动态输出 install_warn source=default',
           'install_warn=' in sw.stdout and 'source=default' in sw.stdout, sw.stdout[-300:])
+    check('switches 动态输出 install_warn_at 与 install_warn_source',
+          'install_warn_at=2026-12-30 20:10:00' in sw.stdout
+          and 'install_warn_source=default' in sw.stdout, sw.stdout[-300:])
     iw_file.unlink()
     sw2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'webui.sh'), 'switches'],
                          capture_output=True, text=True, timeout=120)
     check('删除 install.warn 后 switches 不再输出', 'install_warn=' not in sw2.stdout, sw2.stdout[-300:])
+    check('删除 install.warn 后 switches 也不再输出独立键',
+          'install_warn_at=' not in sw2.stdout and 'install_warn_source=' not in sw2.stdout,
+          sw2.stdout[-300:])
     check('--view services_down_names 有值', bool(kv.get('services_down_names')), res.stdout[-300:])
     check('--view mihomo_sub 是 set/empty', kv.get('mihomo_sub') in ('set', 'empty'), res.stdout[-300:])
     check('--view services_down 与缺失名一致',

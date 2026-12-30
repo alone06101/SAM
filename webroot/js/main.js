@@ -378,23 +378,36 @@ async function updateSwitchState() {
     if (iwBox && iwSpan) {
         iwBox.textContent = "";
         const iwParsed = parseInstallWarn(map.install_warn);
+        // switches 独立键 install_warn_at / install_warn_source 优先，老版行格式兜底 parseInstallWarn
+        const iwSourceByKey = map.install_warn_source === "default" ? "默认配置"
+            : (map.install_warn_source === "backup" ? "备份" : "");
+        const iwInfo = iwParsed
+            ? { at: map.install_warn_at || iwParsed.at,
+                origin: iwParsed.origin, lines: iwParsed.lines,
+                source: iwSourceByKey || iwParsed.source }
+            : ((map.install_warn_at || iwSourceByKey)
+                ? { at: map.install_warn_at || "-", origin: "-", lines: "-", source: iwSourceByKey || "-" }
+                : null);
         const iwLine = document.createElement("div");
-        iwLine.textContent = iwParsed
-            ? ("回填时间: " + iwParsed.at + " · 原 " + iwParsed.origin + " 行 → " +
-               iwParsed.lines + " 行 · 来源: " + iwParsed.source)
+        iwLine.textContent = iwInfo
+            ? ("回填时间: " + iwInfo.at + " · 原 " + iwInfo.origin + " 行 → " +
+               iwInfo.lines + " 行 · 来源: " + iwInfo.source)
             : ("install.warn: " + map.install_warn);
         iwBox.appendChild(iwLine);
         const iwRaw = document.createElement("div");
         iwRaw.className = "sub-tip-raw";
         iwRaw.textContent = "原行: " + map.install_warn;
         iwBox.appendChild(iwRaw);
-        if (iwParsed && iwParsed.source === "默认配置") {
+        if (iwInfo && iwInfo.source === "默认配置") {
             const subTipEl = document.getElementById("diag-sub-tip");
             const iwGuide = document.createElement("div");
             iwGuide.className = "sub-tip-guide";
             iwGuide.textContent = subTipEl ? subTipEl.textContent : "订阅为空时 mihomo 无法启动：编辑 setting.conf 的 SUB_URL 后重启服务";
             iwBox.appendChild(iwGuide);
         }
+        // 明细动作: 复制模板 + 复制修复命令并排
+        const iwActions = document.createElement("div");
+        iwActions.className = "sub-tip-actions";
         // 复制 SUB_URL 模板: 一键把 "SUB_URL=("")" 放进剪贴板，用户粘贴进 setting.conf 再填地址
         const iwCopy = document.createElement("button");
         iwCopy.id = "install-warn-copy";
@@ -406,7 +419,20 @@ async function updateSwitchState() {
             const copied = await copyPlainText(tpl);
             showToast(copied ? ("已复制: " + tpl) : ("复制失败，请手动写入 " + tpl));
         };
-        iwBox.appendChild(iwCopy);
+        iwActions.appendChild(iwCopy);
+        // 复制修复命令: 一行 sed 替换 SUB_URL 后重启服务
+        const iwFix = document.createElement("button");
+        iwFix.id = "install-warn-fix";
+        iwFix.className = "action-btn toggle-btn enable";
+        iwFix.textContent = "复制修复命令";
+        iwFix.onclick = async (ev) => {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            const fixCmd = `sed -i 's/^SUB_URL=.*/SUB_URL=("你的订阅")/' ${module_path}/setting.conf && ${scripts_path}/service.sh restart`;
+            const copied = await copyPlainText(fixCmd);
+            showToast(copied ? "修复命令已复制：改掉订阅地址后到终端执行" : "复制失败，请手写修复命令");
+        };
+        iwActions.appendChild(iwFix);
+        iwBox.appendChild(iwActions);
         iwSpan.onclick = (ev) => {
             if (ev && ev.stopPropagation) ev.stopPropagation();
             iwBox.classList.toggle("show");

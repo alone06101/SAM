@@ -1,3 +1,12 @@
+# 2026.09.07.22
+## switches 独立键 install_warn_source/at / 复制修复命令按钮 / 30 天清理 service.abnormal
+- `scripts/webui.sh` `get_switch_state()`：install.warn 存在时额外输出 `install_warn_at=<日期 时间>`（awk `NF>=3`）与 `install_warn_source=<backup|default>` 两个独立键
+- `webroot/js/main.js`：明细块优先读 `map.install_warn_at` / `map.install_warn_source`（映射成 备份|默认配置），老版整行格式仍走 `parseInstallWarn` 兜底；`iwInfo` 同时驱动中文行与 `source==默认配置` 的指引块
+- 明细块按钮抽进 `.sub-tip-actions` 容器并排：原「复制 SUB_URL 模板」`#install-warn-copy`，新增「复制修复命令」`#install-warn-fix`，复制 `sed -i 's/^SUB_URL=.*/SUB_URL=("你的订阅")/' <module>/setting.conf && <module>/scripts/service.sh restart`
+- `webroot/css/styles.css` 增 `.sub-tip-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }`
+- `scripts/watchdog.sh`：在 install.warn 清理块后再加 30 天清理块，仅对含 `desc-watchdog-missing` 的 `tmp/service.abnormal` 生效（`stat -c %Y` 差值 ≥ 2592000 → `rm -f` + `log "i" "守护: 清理过期 service.abnormal(超过 30 天)"`）
+- 回归: `test_diag_view.py` 增 switches 独立键 / main.js 键值优先+修复命令按钮 / `.sub-tip-actions` / watchdog service.abnormal 断言，动态断言补 `install_warn_at=2026-12-30 20:10:00`、`install_warn_source=default` 与删除后独立键不再输出
+
 # 2026.09.07.21
 ## 报告头 install.warn 中文化 / 复制 SUB_URL 模板按钮 / 30 天清理过期 install.warn
 - `scripts/collect.sh` 报告信息头的 `install.warn` 行改为中文摘要「回填时间 <日期 时间> / 原有 N 行 → 回填 M 行 / 来源: 备份|默认配置」，原 `conf-restored ...` 行另起一行 `install.warn 原文:` 保留；无文件仍写 `install.warn: 无`

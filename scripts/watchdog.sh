@@ -316,6 +316,20 @@ while true; do
         esac
     fi
 
+    # 过期 service.abnormal 清理: 超过 30 天的守护缺失标记自动丢弃
+    if [ -f "${TMP_PATH}/service.abnormal" ] && grep -q "desc-watchdog-missing" "${TMP_PATH}/service.abnormal" 2> /dev/null; then
+        ab_mtime=$(stat -c %Y "${TMP_PATH}/service.abnormal" 2> /dev/null)
+        case "${ab_mtime}" in
+            ''|*[!0-9]*) : ;;
+            *)
+                if [ $(( $(date +%s) - ab_mtime )) -ge 2592000 ]; then
+                    rm -f "${TMP_PATH}/service.abnormal" 2> /dev/null
+                    log "i" "守护: 清理过期 service.abnormal(超过 30 天)"
+                fi
+                ;;
+        esac
+    fi
+
     # 每天自动备份一次配置(BACKUP_CONF=true)；失败按小时重试，避免每轮刷日志
     if [ "${BACKUP_CONF}" = "true" ]; then
         backup_now=$(date +%s)

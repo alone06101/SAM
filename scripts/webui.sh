@@ -129,7 +129,13 @@ get_switch_state(){
     echo "uptime=$(date +%s)"
     echo "heartbeat=$(cat "${TMP_PATH}/watchdog.heartbeat" 2> /dev/null)"
     inst_warn=$(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)
-    [ -n "${inst_warn}" ] && echo "install_warn=${inst_warn}"
+    if [ -n "${inst_warn}" ]; then
+        echo "install_warn=${inst_warn}"
+        inst_warn_at=$(echo "${inst_warn}" | awk 'NF>=3 {print $2" "$3}')
+        inst_warn_source=$(echo "${inst_warn}" | sed -n 's/.*source=\([^ ]*\).*/\1/p')
+        [ -n "${inst_warn_at}" ] && echo "install_warn_at=${inst_warn_at}"
+        [ -n "${inst_warn_source}" ] && echo "install_warn_source=${inst_warn_source}"
+    fi
 }
 
 # 添加指令
