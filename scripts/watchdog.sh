@@ -282,8 +282,43 @@ while true; do
             ;;
     esac
 
+    # 与 service.sh 的 start/stop/restart/reload 互斥: 不能只在一轮开头看一次状态
+    if ! sam_lock_acquire "service" 5; then
+        sleep 5
+        continue
+    fi
+    export SAM_SERVICE_LOCK_HELD=1
+
+    # 拿到锁后再确认一次状态，避免刚好在等待锁时用户停止
+    case "$(cat "${STATE_FILE}" 2> /dev/null)" in
+        stopped*)
+            sam_lock_release "service"
+            sleep 5
+            continue
+            ;;
+    esac
+
     if [ $((loop_count % 2)) -eq 0 ]; then
         rotate_all_logs
+    fi
+
+    # 每天自动备份一次配置(BACKUP_CONF=true)；失败按小时重试，避免每轮刷日志
+    if [ "${BACKUP_CONF}" = "true" ]; then
+        backup_now=$(date +%s)
+        backup_last=$(cat "${TMP_PATH}/backup.stamp" 2> /dev/null)
+        [ -z "${backup_last}" ] && backup_last=0
+        backup_retry=$(cat "${TMP_PATH}/backup.retry.stamp" 2> /dev/null)
+        [ -z "${backup_retry}" ] && backup_retry=0
+        if [ $((backup_now - backup_last)) -ge 86400 ] && [ $((backup_now - backup_retry)) -ge 3600 ]; then
+            if sh "${SCRIPTS_PATH}/backup.sh" save > /dev/null 2>&1; then
+                echo "${backup_now}" > "${TMP_PATH}/backup.stamp" 2> /dev/null
+                rm -f "${TMP_PATH}/backup.retry.stamp" 2> /dev/null
+                log "i" "守护: 每日自动备份完成"
+            else
+                echo "${backup_now}" > "${TMP_PATH}/backup.retry.stamp" 2> /dev/null
+                log "e" "守护: 自动备份失败，1 小时后重试"
+            fi
+        fi
     fi
 
     # 配置指纹: setting.conf 变化后重读，运行值变化才 reload
@@ -296,8 +331,13 @@ while true; do
         if [ -n "${runtime_print}" ] && [ "${new_print}" != "${runtime_print}" ]; then
             log "i" "守护: 配置运行指纹变化，执行受控 reload"
             runtime_print="${new_print}"
+            # service.sh reload 自己会拿 service 锁，这里先释放避免自锁
+            unset SAM_SERVICE_LOCK_HELD
+            sam_lock_release "service"
             sh "${SCRIPTS_PATH}/service.sh" reload > /dev/null 2>&1
             service_state_changed=1
+            sleep 5
+            continue
         else
             runtime_print="${new_print}"
         fi
@@ -312,5 +352,6 @@ while true; do
         service_state_changed=0
     fi
 
+    sam_lock_release "service"
     sleep 5
 done

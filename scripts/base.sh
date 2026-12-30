@@ -361,3 +361,80 @@ service_exec(){
 # 安全加载设置(BOM/CRLF/语法错误/缺失项自动修复)
 source "${MODULE_PATH}/scripts/setting.sh"
 load_setting "${MODULE_PATH}/setting.conf"
+
+# ===== 网络刷新与 WiFi 黑名单 =====
+
+# 设置飞行模式: Android 11+ 优先用 cmd connectivity，老系统回退 settings + broadcast
+airplane_set(){
+    if command -v cmd > /dev/null 2>&1 && cmd connectivity airplane-mode "${1}" > /dev/null 2>&1; then
+        return 0
+    fi
+    settings put global airplane_mode_on "${2}" 2> /dev/null
+    am broadcast -a android.intent.action.AIRPLANE_MODE > /dev/null 2>&1
+}
+
+# WiFi 黑名单判定:
+#   0 = 已连接黑名单 WiFi，必须停止服务
+#   1 = 可以运行服务（不在黑名单、蜂窝网络、未连接 WiFi）
+#   2 = 状态未知（查询失败/权限不足），调用方保持现状
+wifi_blacklist_state(){
+    wifi_cmd_output=""
+    wifi_known=0
+
+    if has_cmd cmd; then
+        wifi_cmd_output=$(cmd wifi status 2> /dev/null)
+        [ -n "${wifi_cmd_output}" ] && wifi_known=1
+    fi
+    if [ ${wifi_known} -eq 0 ] && has_cmd dumpsys; then
+        wifi_cmd_output=$(dumpsys connectivity 2> /dev/null | grep -E "WIFI|SSID" | head -n 20)
+        [ -n "${wifi_cmd_output}" ] && wifi_known=1
+    fi
+
+    if [ ${wifi_known} -eq 0 ]; then
+        return 2
+    fi
+
+    current_wifi_ssid=$(printf '%s\n' "${wifi_cmd_output}" | sed -n 's/.*SSID: "\(.*\)".*/\1/p' | head -n 1)
+    for blacklist_ssid in "${BLACKLIST_WIFI[@]}"; do
+        [ -n "${blacklist_ssid}" ] || continue
+        [ "${current_wifi_ssid}" = "${blacklist_ssid}" ] && return 0
+    done
+    return 1
+}
+
+# 开关一次飞行模式，让系统与 App 立即重新发起 DNS 查询
+# 自动刷新 10 分钟内最多一次(节流)，手动 force 立即刷新；用目录锁与并发触发互斥
+refresh_network(){
+    refresh_mode="${1:-auto}"
+    refresh_stamp="${TMP_PATH}/network.refresh.stamp"
+    refresh_window=600
+
+    if [ "${refresh_mode}" != "force" ] && [ "${NETWORK_REFRESH}" != "true" ]; then
+        log_file "NETWORK_REFRESH=false，跳过网络刷新"
+        return 0
+    fi
+
+    if ! sam_lock_acquire "network_refresh" 60; then
+        log_file "网络刷新正在进行，跳过"
+        return 0
+    fi
+
+    if [ "${refresh_mode}" != "force" ] && [ -f "${refresh_stamp}" ]; then
+        refresh_last=$(cat "${refresh_stamp}" 2> /dev/null)
+        refresh_now=$(date +%s)
+        if [ -n "${refresh_last}" ] && [ $((refresh_now - refresh_last)) -lt ${refresh_window} ]; then
+            log_file "10 分钟内已自动刷新过网络，跳过"
+            sam_lock_release "network_refresh"
+            return 0
+        fi
+    fi
+
+    # 先写时间戳再切换: 切换会让 WiFi 短暂断开，可能触发 WiFi 监控启动服务
+    date +%s > "${refresh_stamp}" 2> /dev/null
+    log_file "刷新网络(开关一次飞行模式)"
+    airplane_set enable 1
+    sleep 1
+    airplane_set disable 0
+    sleep 1
+    sam_lock_release "network_refresh"
+}

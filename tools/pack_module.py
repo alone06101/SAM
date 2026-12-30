@@ -276,6 +276,8 @@ def main():
         "scripts/base.sh",
         "scripts/config.sh",
         "scripts/setting.sh",
+        "scripts/setting_api.sh",
+        "scripts/backup.sh",
         "scripts/watchdog.sh",
         "scripts/supervisor.sh",
         "scripts/webui.sh",

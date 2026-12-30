@@ -17,6 +17,26 @@ ensure_watchdog(){
 
 # 启动
 start(){
+    # WiFi 黑名单优先于手动/自动启动，避免黑名单网络下被 boot/watchdog 拉起
+    wifi_blacklist_state
+    wifi_state_rc=$?
+    if [ ${wifi_state_rc} -eq 0 ]; then
+        echo "stopped-by-wifi" > "${STATE_FILE}"
+        record_service_event "start skipped: WiFi blacklist matched"
+        log "i" "当前 WiFi 在黑名单中，跳过启动"
+        return 0
+    elif [ ${wifi_state_rc} -eq 2 ]; then
+        case "$(cat "${STATE_FILE}" 2> /dev/null)" in
+            stopped-by-wifi*)
+                record_service_event "start blocked: WiFi state unknown while stopped-by-wifi"
+                log "e" "WiFi 状态未知且此前因黑名单停止，保持停止"
+                return 0
+                ;;
+        esac
+        record_service_event "start warning: WiFi state unknown"
+        log "e" "WiFi 状态未知，仍尝试启动；若当前应在黑名单请检查 WiFi 查询权限"
+    fi
+
     # 补齐 SmartDNS 的 PATH 软链与 musl 解释器软链(软重启/临时 root 下开机脚本不会执行)
     ensure_module_links
 
@@ -107,36 +127,57 @@ stop(){
 }
 
 # 添加指令
+# 所有入口都拿 "service" 目录锁: 与 watchdog 的守护循环互斥，避免 stop/start 与自愈同时改状态
 case "$1" in
     # 启动
     start)
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
         rm -rf ${TMP_PATH}/*
         echo running > "${TMP_PATH}/service.state"
+        if ! sam_lock_acquire "service" 30; then
+            log "e" "服务操作正在进行，跳过 start"
+            exit 1
+        fi
+        export SAM_SERVICE_LOCK_HELD=1
         log "i" "start >>>"
         start
+        start_rc=$?
         log "i" "<<< start"
         ensure_watchdog
+        sam_lock_release "service"
+        exit ${start_rc}
         ;;
     # 停止
     stop)
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
+        if ! sam_lock_acquire "service" 120; then
+            log "e" "服务操作正在进行，跳过 stop"
+            exit 1
+        fi
+        export SAM_SERVICE_LOCK_HELD=1
         echo stopped > "${TMP_PATH}/service.state"
         > ${LOG_FILE}
         log "i" "stop >>>"
         stop
         log "i" "<<< stop"
+        sam_lock_release "service"
         ;;
     # 重启
     restart)
         [ -d "${TMP_PATH}" ] || mkdir -p "${TMP_PATH}"
         echo stopped > "${TMP_PATH}/service.state"
+        if ! sam_lock_acquire "service" 180; then
+            log "e" "服务操作正在进行，跳过 restart"
+            exit 1
+        fi
+        export SAM_SERVICE_LOCK_HELD=1
         log "i" "restart >>>"
         stop
         start
         echo running > "${TMP_PATH}/service.state"
         log "i" "<<< restart"
         ensure_watchdog
+        sam_lock_release "service"
         ;;
     # 受控重载(配置指纹变化时由 watchdog 调用):
     # 重读配置(含默认值/BOM/CRLF 修复) -> 按新配置 stop + start；
@@ -154,12 +195,19 @@ case "$1" in
                 exit 0
                 ;;
         esac
+        if ! sam_lock_acquire "service" 180; then
+            log "e" "服务操作正在进行，跳过 reload"
+            log "i" "<<< reload"
+            exit 1
+        fi
+        export SAM_SERVICE_LOCK_HELD=1
         if stop; then
             start
         else
             log "e" "reload 停止阶段失败，放弃本次重载"
         fi
         ensure_watchdog
+        sam_lock_release "service"
         log "i" "<<< reload"
         ;;
 esac
