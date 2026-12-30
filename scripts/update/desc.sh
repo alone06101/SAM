@@ -48,6 +48,10 @@ out_content+=" ⏰定时: "
 out_content+=" 🩺守护: "
 if pgrep -f "${SCRIPTS_PATH}/watchdog.sh" >/dev/null 2>&1; then
     [ ${#stop_service} -gt 15 ] && out_content+="[存活·缺服务]" || out_content+="[存活]"
+    # 守护已回来: 清掉 desc 自己写下的缺失标记(不动其它来源的异常标记)
+    if [ -f "${TMP_PATH}/service.abnormal" ] && grep -q "desc-watchdog-missing" "${TMP_PATH}/service.abnormal" 2>/dev/null; then
+        rm -f "${TMP_PATH}/service.abnormal" 2>/dev/null || true
+    fi
 else
     out_content+="[缺失]"
     # 描述刷新时发现守护缺失：只在模块自称 running 时记事件并触发拉起，

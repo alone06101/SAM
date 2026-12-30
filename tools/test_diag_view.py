@@ -17,6 +17,7 @@
  13. 动态: collect.sh head <报告名> 输出摘要(默认40行)、拒绝非法名与不存在报告
  14. 动态: collect head <报告名> 40 key 只回关键行；desc 缺失时刷新 tmp/diag.view
  15. 动态: desc 缺失时 service.abnormal 带 down=<缺失服务>，--view 输出 abnormal 键
+ 16. 动态: abnormal 为 desc-watchdog-missing 时 --view 结论加「[最近有守护缺失]」前缀；守护存活时 desc 清掉该标记
 """
 import os
 import pathlib
@@ -129,6 +130,10 @@ check('main.js 勾选联动', 'function bindReportFilter(' in js_src)
 check('main.js key 过滤参数', '40 key' in js_src)
 check('desc.sh 缺失时刷新诊断缓存', 'diagnose.sh" --view > /dev/null 2>&1' in desc_src)
 check('desc.sh 异常标记带缺失服务名', 'down_services=' in desc_src and 'down=${down_services}' in desc_src)
+check('desc.sh 存活时清 desc 缺失标记',
+      'rm -f "${TMP_PATH}/service.abnormal"' in desc_src and 'grep -q "desc-watchdog-missing"' in desc_src)
+check('diagnose.sh abnormal 前缀结论',
+      'desc-watchdog-missing*) v_conclusion="[最近有守护缺失] ${v_conclusion}"' in diag_src)
 check('diagnose.sh 输出 abnormal 键', 'v_abnormal=$(head -n 1' in diag_src and 'abnormal=${v_abnormal}' in diag_src)
 check('监控页上次报告可点', 'report-link' in html_src)
 check('样式含 report-link', '.report-link {' in css_src)
@@ -181,6 +186,18 @@ try:
           cached.stdout[-300:])
     check('diagcached 与 --view 结论一致',
           parse(cached.stdout).get('conclusion') == kv.get('conclusion'), cached.stdout[-300:])
+
+    # abnormal 为 desc-watchdog-missing 时，结论行前缀要标出来
+    ab_file = SANDBOX / 'tmp' / 'service.abnormal'
+    ab_file.write_text('desc-watchdog-missing 2026-01-01 00:00:00 down=[mihomo]\n', encoding='utf-8')
+    res_ab = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                            capture_output=True, text=True, timeout=120)
+    kv_ab = parse(res_ab.stdout)
+    check('异常时 abnormal 键带标记', 'desc-watchdog-missing' in (kv_ab.get('abnormal') or ''),
+          res_ab.stdout[-300:])
+    check('异常时结论行加前缀',
+          (kv_ab.get('conclusion') or '').startswith('[最近有守护缺失] '), res_ab.stdout[-300:])
+    ab_file.unlink()
 
     res2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view', '3'],
                           capture_output=True, text=True, timeout=180)
@@ -280,6 +297,12 @@ try:
         prop_now = (SANDBOX / 'module.prop').read_text(encoding='utf-8')
         check('宿主有 watchdog 时 desc 走存活分支',
               ('[存活]' in prop_now) or ('[存活·缺服务]' in prop_now), prop_now[-200:])
+        ab_clear = SANDBOX / 'tmp' / 'service.abnormal'
+        ab_clear.write_text('desc-watchdog-missing 2026-01-01 00:00:00 down=[mihomo]\n', encoding='utf-8')
+        subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
+                       capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, SAM_DESC_NO_SPAWN='1'))
+        check('守护存活时清掉 desc 缺失标记', not ab_clear.exists(), 'service.abnormal 仍在')
     else:
         log_path = SANDBOX / 'tmp' / 'module.log'
         log_before = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''

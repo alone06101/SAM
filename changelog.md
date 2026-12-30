@@ -1,3 +1,17 @@
+# 2026.09.07.12
+## 上游 install/recovery 流程移植
+- `scripts/manual.sh`（上游同源）: `activate` / `autoactivate` / `repair` / `resume` / `start` / `stop` / `restart` / `uninstall` / `status` / `install <zip>`，免重启激活与卸载、zip 成员路径穿越校验、卸载前备份
+- `scripts/run.sh`: root 直通、非 root 时参数逐行落盘走 `--args-file` 提权(避免 su -c 二次解释订阅链接里的 &)，按 su/ksu/apd 顺序
+- `scripts/agh_reset.sh` + `etc/AdGuardHome/AdGuardHome.template.yaml`: 备份后按模板重置 AGH 配置并按 setting.conf 重写，校验失败自动回滚
+- `action.sh` 换成上游版: `sh action.sh resume|activate|repair|uninstall|start|stop|restart|status` 非交互入口 + 音量键 5 项菜单（启动停止 / 恢复运行 / 激活 / 更新 / 立即卸载）
+- `customize.sh`: 安装时把 manual.sh 复制到 `/data/adb/SAM-activate.sh` 作模块外恢复入口，安装完成后延迟 `autoactivate` 自动免重启激活，日志落 `/data/adb/SAM-activate.log`
+- `webui.sh` 新增 `manual <子命令>` 与 `aghreset` 转发分支
+- `pack_module.py` 必需清单登记 manual.sh / run.sh / agh_reset.sh
+## 监控页诊断
+- `service.abnormal` 为 `desc-watchdog-missing*` 时，`--view` 结论行自动加 `[最近有守护缺失]` 前缀
+- `desc.sh` 守护恢复存活时清掉自己写的缺失标记（不动其它来源标记）
+- 新增 `tools/test_manual.py`（含沙盒实跑 manual 无参/status/install 缺参/run.sh 直通）；CI 增至 18 套
+
 # 2026.09.07.11
 ## 新增能力
 - 监控页「上次报告」可点: 点击直接调 `collect head` 看那份报告的摘要，样式加下划线点线提示可点

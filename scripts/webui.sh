@@ -168,6 +168,14 @@ case "$1" in
         shift
         sh "${SCRIPTS_PATH}/diagnose.sh" --view "$@"
         ;;
+    manual)
+        shift
+        sh "${SCRIPTS_PATH}/manual.sh" "$@"
+        ;;
+    aghreset)
+        shift
+        sh "${SCRIPTS_PATH}/agh_reset.sh" "$@"
+        ;;
     diagcached)
         if [ -s "${TMP_PATH}/diag.view" ]; then
             cat "${TMP_PATH}/diag.view"
@@ -186,7 +194,7 @@ case "$1" in
         kill_monitor ${2}
         ;;
     *)
-        echo "使用: status(服务状态) | service(服务数量) | process(进程数量) | mount(挂载状态) | monitor(监控状态) | pid(监控pid) | start(启动监控) | kill(杀死监控) | setting(配置) | switches(开关) | config(配置读写) | backup(备份恢复) | diagnose(只读诊断) | collect(一键取证) | diagview(监控页诊断结论) | diagcached(诊断结论缓存)"
+        echo "使用: status(服务状态) | service(服务数量) | process(进程数量) | mount(挂载状态) | monitor(监控状态) | pid(监控pid) | start(启动监控) | kill(杀死监控) | setting(配置) | switches(开关) | config(配置读写) | backup(备份恢复) | diagnose(只读诊断) | collect(一键取证) | diagview(监控页诊断结论) | diagcached(诊断结论缓存) | manual(免重启激活/修复/卸载) | aghreset(AGH 配置重置)"
         exit 1
         ;;
 esac

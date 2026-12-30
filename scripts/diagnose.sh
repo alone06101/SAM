@@ -372,6 +372,10 @@ diag_view(){
 
     v_abnormal=$(head -n 1 "${TMP_PATH}/service.abnormal" 2>/dev/null)
     [ -z "${v_abnormal}" ] && v_abnormal="none"
+    # 异常标记是守护缺失时，结论行直接标出来，免得读完整句还得看第二行
+    case "${v_abnormal}" in
+        desc-watchdog-missing*) v_conclusion="[最近有守护缺失] ${v_conclusion}" ;;
+    esac
     v_view_at=$(date +%s)
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
