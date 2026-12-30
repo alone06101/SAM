@@ -37,7 +37,8 @@ def clear_dir(path):
 
 
 def shell():
-    for candidate in ('mksh', 'sh'):
+    """POSIX 脚本在 bash 下行为稳定；CI 的 mksh 与本地差异不做依赖"""
+    for candidate in ('bash', 'mksh', 'sh'):
         if shutil.which(candidate):
             return candidate
     return 'sh'
