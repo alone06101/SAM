@@ -24,6 +24,14 @@
     # 解除 App 广告文件锁定
     "$SCRIPTS_PATH/ad.sh" recovery
 
+    # 摘除 hosts 绑定挂载(可能多层叠挂，上限 8 层)
+    umount_try=0
+    while mount | grep -q " /system/etc/hosts "; do
+        umount_try=$((umount_try + 1))
+        [ "${umount_try}" -le 8 ] || break
+        umount /system/etc/hosts 2>/dev/null || break
+    done
+
     # 删除模块目录
     [ -d "$MODULE_PATH" ] && rm -rf "$MODULE_PATH"
     

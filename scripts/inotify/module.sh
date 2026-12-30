@@ -9,12 +9,26 @@ SCRIPTS_PATH="${MODULE_PATH}/scripts"
 # Mihomo备份配置
 MIHOMO_CONF="/sdcard/Mihomo配置.yaml"
 
+# 摘除 hosts 绑定挂载(可能多层叠挂，上限 8 层防死循环)
+umount_hosts_all(){
+    umount_try=0
+    while mount | grep -q " /system/etc/hosts "; do
+        umount_try=$((umount_try + 1))
+        [ "${umount_try}" -le 8 ] || break
+        umount /system/etc/hosts 2>/dev/null || break
+    done
+}
+
 # 判断模块是否启用
 if [ "${MONITOR_FILE}" = "disable" ]; then
     if [ "${EVENT}" = "d" ]; then
         ${SCRIPTS_PATH}/service.sh start
     elif [ "${EVENT}" = "n" ]; then        
         ${SCRIPTS_PATH}/service.sh stop
+    fi
+    # 禁用时把 hosts 绑定挂载摘净(历史叠挂也一起清)
+    if [ "${EVENT}" = "n" ]; then
+        umount_hosts_all
     fi
 fi
 
@@ -23,6 +37,7 @@ if [ "${MONITOR_FILE}" = "remove" ]; then
     if [ "${EVENT}" = "d" ] && [ -e "${MIHOMO_CONF}" ]; then
         rm -rf "${MIHOMO_CONF}"
     elif [ "${EVENT}" = "n" ] && [ -e "${MODULE_PATH}/etc/mihomo/config.yaml" ]; then
+        umount_hosts_all
         grep -q "BACKUP_CONF=true" "${MODULE_PATH}/setting.conf" && cp -f "${MODULE_PATH}/etc/mihomo/config.yaml" "${MIHOMO_CONF}"
         "${SCRIPTS_PATH}/ad.sh" recovery
     fi

@@ -32,7 +32,11 @@ isRun "${INOTIFY_PATH}/module.sh" && out_content+="[模块✅]" || out_content+=
 isRun "${INOTIFY_PATH}/host.sh" && out_content+="[Hosts✅]" || out_content+="[Hosts❌]"
 
 out_content+=" 🌐Host: "
-[ ${HOST_ENABLE} = true ] && out_content+="[已启用]" || out_content+="[已禁用]"
+if [ "${HOST_ENABLE}" = true ]; then
+    out_content+="[${HOST_METHOD}]"
+else
+    out_content+="[已禁用]"
+fi
 out_content+=" ⏰定时: "
 [ ${CRONTAB_ENABLE} = true ] && out_content+="[已启用]" || out_content+="[已禁用]"
 

@@ -37,17 +37,20 @@ sed  -i "6c description=模块未启动" "${MODULE_PATH}/module.prop"
 # 监控模块
 inotifyd "${INOTIFY_PATH}/module.sh" ${MODULE_PATH} &
 
-# 判断 host 启用则执行
-grep -q "HOST_ENABLE=true" "${SETTING_FILE}" && {
-    # 模块 hosts 文件路径
-    HOSTS_FILE="${MODULE_PATH}/etc/hosts"
-    # 系统 hosts 文件路径
-    SYSTEM_HOSTS="/system/etc/hosts"
-    # 挂载 hosts 文件
-    mount -o bind "${HOSTS_FILE}" "${SYSTEM_HOSTS}"
-    # 监控 hosts 文件
-    inotifyd "${INOTIFY_PATH}/host.sh" ${HOSTS_FILE} &
-}
+# 加载基础脚本(取 hosts 模式判断与日志函数)
+source "${SCRIPTS_PATH}/base.sh"
+
+# Hosts 生效面服从 HOST_METHOD：dns 模式不挂载，并摘除历史残留叠层挂载
+if hosts_mount_enabled; then
+    remount_hosts || log "e" "开机挂载 hosts 失败"
+elif hosts_mounted; then
+    umount_hosts
+fi
+
+# host 启用则监控 hosts 文件(监控 etc 目录，mv 换 inode 后监听不失效)
+if [ "${HOST_ENABLE}" = "true" ]; then
+    inotifyd "${INOTIFY_PATH}/host.sh" "${MODULE_PATH}/etc" &
+fi
 
 # 获取WIFI黑名单
 BLACKLIST_WIFI=($(cat "${MODULE_PATH}/setting.conf" | grep "BLACKLIST_WIFI=" | sed -e 's/BLACKLIST_WIFI=(//g' -e 's/)$//g'))

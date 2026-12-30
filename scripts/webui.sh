@@ -24,6 +24,11 @@ get_process_number(){
 
 # 获取挂载状态
 get_mount_status(){
+    # dns 模式不挂载 /system/etc/hosts，状态直接标为 DNS 重写
+    if hosts_dns_enabled; then
+        echo "DNS重写"
+        return
+    fi
     status=$(mount | grep "/system/etc/hosts")
     [ "${status}" ] && echo "已挂载" || echo "未挂载"
 }
@@ -67,7 +72,7 @@ start_monitor(){
     if [ $1 = "wifi" ] && [ -z "${pid}" ]; then
         ${SCRIPTS_PATH}/wifi.monitor.sh > /dev/null 2>&1 &
     elif [ ${1} = "host" ] && [ -z "${pid}" ]; then
-        inotifyd "${INOTIFY_PATH}/host.sh" "${HOSTS_FILE}" &
+        inotifyd "${INOTIFY_PATH}/host.sh" "${MODULE_PATH}/etc" &
     elif [ -z "$pid" ]; then
         inotifyd "${INOTIFY_PATH}/module.sh" "${MODULE_PATH}" &
     fi    

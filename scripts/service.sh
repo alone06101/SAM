@@ -3,6 +3,18 @@ source "/data/adb/modules/SAM/scripts/base.sh"
 
 # 启动
 start(){
+    # Hosts 生效面准备: dns=启动 AGH 前登记本地过滤器; mount=重挂 hosts; 关闭=清干净
+    if hosts_dns_enabled; then
+        [ "${AGH_ENABLE}" = "true" ] || log "e" "HOST_METHOD=dns 依赖 AdGuardHome，当前 AGH_ENABLE=${AGH_ENABLE}，Hosts 规则不会生效"
+        ${UPDATE_PATH}/agh_hosts.sh sync
+    elif hosts_mount_enabled; then
+        ${UPDATE_PATH}/agh_hosts.sh clear
+        remount_hosts
+    else
+        ${UPDATE_PATH}/agh_hosts.sh clear
+        hosts_mounted && umount_hosts
+    fi
+
     # 启动 SmartDNS
     ${SERVICE_PATH}/sd.sh start
     if [ ${MODULE_DNS_MODE} = 2 ]; then
@@ -24,9 +36,8 @@ start(){
     ${SERVICE_PATH}/crontabs.sh start
     # 屏蔽 app 广告文件
     ${SCRIPTS_PATH}/ad.sh block        
-    # 判断 host 启用，则更新 host，并重新挂载
+    # 判断 host 启用，则更新 host(更新后按 HOST_METHOD 同步到生效面)
     if [ "${HOST_ENABLE}" = true ]; then
-        SYSTEM_HOSTS="/system/etc/hosts"
         ${UPDATE_PATH}/host.sh update
     fi
     # 更新描述
@@ -49,6 +60,13 @@ stop(){
     [ ${IP_IPTABLES} = true ] && ${IPTABLES_PATH}/ip.sh disable
     # 停止 crontabs
     ${SERVICE_PATH}/crontabs.sh stop
+    # 停止状态清理 Hosts 生效面(摘残留挂载，清 DNS 重写)
+    if hosts_dns_enabled; then
+        ${UPDATE_PATH}/agh_hosts.sh clear
+    fi
+    if hosts_mounted; then
+        umount_hosts
+    fi
     # 更新描述
     ${UPDATE_PATH}/desc.sh
 }

@@ -7,7 +7,7 @@ const scripts_path = "/data/adb/modules/SAM/scripts"
 function getServiceStatus(id, status) {
     const control = document.getElementById(id);    
     control.innerHTML = status;
-    if ( status == "已运行" || status == "已挂载" ) {  
+    if ( status == "已运行" || status == "已挂载" || status == "DNS重写" ) {  
         control.classList.remove('status-inactive');
         control.classList.add('status-active');
     } else {
@@ -35,7 +35,10 @@ async function updateServiceStatus() {
     getServiceStatus("host-mount-status",host_mount_status.stdout);
     
     const host_mount_action = document.getElementById("host-mount-action");    
-    if ( host_mount_status.stdout == "已挂载" ) {    
+    if ( host_mount_status.stdout == "DNS重写" ) {
+        host_mount_action.classList.add('disable');
+        host_mount_action.textContent = "DNS重写";
+    } else if ( host_mount_status.stdout == "已挂载" ) {    
         host_mount_action.classList.add('disable');
         host_mount_action.textContent = "禁用";
     } else {
@@ -120,6 +123,10 @@ async function serviceControls(text, cmd) {
 async function mountControls(){
     const hostMountStatus = document.getElementById("host-mount-status");
     var host_mount_status = await exec(`su -c "${scripts_path}/webui.sh mount"`);
+    if ( host_mount_status.stdout == "DNS重写" ) {
+        showToast("当前为 DNS 重写模式(HOST_METHOD=dns)，不挂载 hosts");
+        return;
+    }
     if ( host_mount_status.stdout == "已挂载" ) {
         // 切换到禁用
         hostMountStatus.classList.remove('status-active');

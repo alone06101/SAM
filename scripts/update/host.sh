@@ -54,6 +54,10 @@ case "$1" in
             log "i" "更换备用链接"
             get_host "FCM" "https://cdn.jsdelivr.net/gh/Mice-Tailor-Infra/fcm-hosts-next@master/fcm_dual.hosts"
         }
+        # 按 HOST_METHOD 把新 hosts 同步到生效面(dns=AGH dnsrewrite, mount=重挂)
+        if [ "${HOST_ENABLE}" = "true" ]; then
+            sync_hosts_runtime || log "e" "Hosts 规则同步失败，请检查 HOST_METHOD 对应服务"
+        fi
         ;;
     *)
         echo "使用: update(更新)"
