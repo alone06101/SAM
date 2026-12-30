@@ -274,6 +274,7 @@ async function monitorControls(text) {
     }
     updateDiagView(null, true);   // 先用 tmp/diag.view 缓存秒开
     updateDiagView();             // 再实时刷新一次
+    updateCollectLast();          // 上次取证报告信息
     
 })().catch((err) => 'null')
 
@@ -338,6 +339,27 @@ async function collectDiagnose() {
     const exported = lines.find(line => line.indexOf("已导出到:") === 0);
     if (box) box.textContent = exported || ("取证: " + (lines.pop() || "已完成"));
     showToast(exported ? "取证报告已导出到下载目录" : "取证完成，见诊断卡");
+    updateCollectLast();
+}
+
+// 上次取证报告: 读 collect.sh last 的 path/name/size/mtime
+async function updateCollectLast() {
+    const box = document.getElementById("diag-collect-last");
+    if (!box) return;
+    const out = await exec(`su -c "${scripts_path}/webui.sh collect last"`);
+    const text = (out.stdout || "").trim();
+    if (!text || text.indexOf("暂无报告") === 0) {
+        box.textContent = "上次报告: 暂无";
+        return;
+    }
+    const map = {};
+    text.split("\n").forEach(line => {
+        const sep = line.indexOf("=");
+        if (sep > 0) map[line.slice(0, sep).trim()] = line.slice(sep + 1).trim();
+    });
+    box.textContent = "上次报告: " + (map.name || "-") +
+        " · " + (map.size || "?") + " 字节" +
+        " · " + (map.mtime || "-");
 }
 
 // 复制诊断结论: clipboard 优先，WebView 不支持时退回 execCommand

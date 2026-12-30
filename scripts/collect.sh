@@ -11,6 +11,7 @@
 #   sh collect.sh          生成报告到 /data/adb/SAM-debug/（root-only）
 #   sh collect.sh share    额外复制一份到 /sdcard/Download，方便手机端直接发送
 #   sh collect.sh list     列出已有报告
+#   sh collect.sh last     输出最新一份报告的 path/name/size/mtime(key=value)
 #
 # 安全:
 #   报告含订阅链接、节点地址、DNS 查询与内网信息，默认只写 root 可读目录；
@@ -243,6 +244,23 @@ list_reports(){
     ls -lh "${OUT_DIR}"/SAM-report-*.txt 2>/dev/null || echo "暂无报告"
 }
 
+# 最新一份报告(供 WebUI 监控页显示「上次报告」)，输出 key=value
+last_report(){
+    if [ ! -d "${OUT_DIR}" ]; then
+        echo "暂无报告"
+        return 0
+    fi
+    latest=$(ls -t "${OUT_DIR}"/SAM-report-*.txt 2>/dev/null | head -n 1)
+    if [ -z "${latest}" ]; then
+        echo "暂无报告"
+        return 0
+    fi
+    echo "path=${latest}"
+    echo "name=${latest##*/}"
+    echo "size=$(wc -c < "${latest}" 2>/dev/null | tr -d ' ')"
+    echo "mtime=$(date -r "${latest}" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
+}
+
 case "${1}" in
     ""|share)
         do_collect "${1}"
@@ -250,11 +268,15 @@ case "${1}" in
     list)
         list_reports
         ;;
+    last)
+        last_report
+        ;;
     *)
-        echo "用法: collect.sh [share|list]"
+        echo "用法: collect.sh [share|list|last]"
         echo "  无参数  生成报告到 ${OUT_DIR}"
         echo "  share   生成报告并复制一份到 ${SHARE_DIR}"
         echo "  list    列出已有报告"
+        echo "  last    输出最新一份报告(path/name/size/mtime key=value)"
         exit 1
         ;;
 esac

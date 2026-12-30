@@ -1,3 +1,10 @@
+# 2026.09.07.7
+## 新增能力
+- `collect.sh last` 子命令: 输出最新一份报告的 `path=` / `name=` / `size=` / `mtime=`(key=value)，无报告时回「暂无报告」
+- 监控页诊断卡新增「上次报告」行: 进页面与每次「取证」完成后自动刷新，显示文件名 / 字节数 / 生成时间
+- `desc.sh` 守护段三态: `[存活]` / `[存活·缺服务]`(有服务停止且 watchdog 在跑) / `[缺失]`
+- `tools/test_diag_view.py` 扩展: 断言 collect last 空目录提示与生成报告后的 name/size/path，desc 三态，监控页上次报告行与 updateCollectLast()
+
 # 2026.09.07.6
 ## 新增能力
 - 诊断结论缓存: `diagnose.sh --view` 输出后把同一份 key=value 落盘到 `tmp/diag.view`，并多输出一行 `view_at=<epoch>`

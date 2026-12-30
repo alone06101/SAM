@@ -11,6 +11,7 @@
   7. 动态: 关闭 MIHOMO_ENABLE 后该服务算 services_disabled 而非 services_down
   8. 动态: desc.sh 在 module.prop 写入 🩺守护 状态段
   9. 动态: --view 落盘 tmp/diag.view，webui.sh diagcached 返回同份缓存
+ 10. 动态: collect.sh last 空目录提示「暂无报告」，生成报告后给出 name/size/path
 """
 import pathlib
 import re
@@ -99,6 +100,16 @@ check('main.js 有 execCommand 回退', 'execCommand("copy")' in js_src)
 desc_src = (REPO / 'scripts' / 'update' / 'desc.sh').read_text(encoding='utf-8')
 check('desc.sh 有守护段', '🩺守护: ' in desc_src)
 check('desc.sh 按 watchdog 进程判定', 'pgrep -f "${SCRIPTS_PATH}/watchdog.sh"' in desc_src)
+check('desc.sh 守护三态', '[存活·缺服务]' in desc_src and '[存活]' in desc_src and '[缺失]' in desc_src)
+check('监控页有上次报告行', 'id="diag-collect-last"' in html_src)
+check('main.js 定义 updateCollectLast', 'function updateCollectLast(' in js_src)
+check('main.js 调 collect last', 'webui.sh collect last' in js_src)
+check('main.js 初始化调用 updateCollectLast', 'updateCollectLast();' in js_src)
+collect_src = (REPO / 'scripts' / 'collect.sh').read_text(encoding='utf-8')
+check('collect.sh 有 last_report', 'last_report(){' in collect_src)
+check('collect.sh 有 last 分支', '    last)' in collect_src)
+check('collect.sh last 输出 name/size/mtime',
+      'echo "name=' in collect_src and 'echo "size=' in collect_src and 'echo "mtime=' in collect_src)
 
 # --- 动态断言 ---
 try:
@@ -154,13 +165,34 @@ try:
     check('禁用后 disabled=1', dis == 1, f'dis={dis}')
     check('未启用服务不计入 down', down <= base_down, f'base_down={base_down} down={down}')
 
+    # collect.sh last: 空目录回「暂无报告」；生成报告后返回 name/size/mtime
+    debug_dir = pathlib.Path('/data/adb/SAM-debug')
+    if debug_dir.exists():
+        for child in debug_dir.iterdir():
+            child.unlink() if child.is_file() else shutil.rmtree(child)
+    empty_last = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'last'],
+                                capture_output=True, text=True, timeout=120)
+    check('collect last 空目录退出 0', empty_last.returncode == 0, empty_last.stderr[-300:])
+    check('collect last 空目录提示', '暂无报告' in empty_last.stdout, empty_last.stdout[-200:])
+    made = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh')],
+                          capture_output=True, text=True, timeout=300)
+    check('collect 生成报告退出 0', made.returncode == 0, made.stderr[-300:])
+    last = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'last'],
+                          capture_output=True, text=True, timeout=120)
+    kv_last = parse(last.stdout)
+    check('collect last 退出 0', last.returncode == 0, last.stderr[-300:])
+    check('collect last 输出 name', (kv_last.get('name') or '').startswith('SAM-report-'), last.stdout[-200:])
+    check('collect last size 是数字', (kv_last.get('size') or '').isdigit(), last.stdout[-200:])
+    check('collect last 输出 path', bool(kv_last.get('path')), last.stdout[-200:])
+
     # desc.sh 在沙盒里执行后 module.prop 应带上守护状态段
     desc = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],
                           capture_output=True, text=True, timeout=120)
     check('desc.sh 退出 0', desc.returncode == 0, desc.stderr[-300:])
     prop = (SANDBOX / 'module.prop').read_text(encoding='utf-8')
     check('desc.sh 写入 🩺守护 段', '🩺守护: ' in prop, prop[-200:])
-    check('desc.sh 守护状态二选一', ('[存活]' in prop) or ('[缺失]' in prop), prop[-200:])
+    check('desc.sh 守护状态三态之一',
+          ('[存活]' in prop) or ('[存活·缺服务]' in prop) or ('[缺失]' in prop), prop[-200:])
     check('down+disabled 不超过 3 个服务', base_down + base_dis <= 3 and down + dis <= 3,
           f'base={base_down}+{base_dis} now={down}+{dis}')
 finally:
