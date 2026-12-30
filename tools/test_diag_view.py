@@ -34,8 +34,9 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
-        'cleanup_full', 'cleanup_boot', 'cleanup_same_boot', 'cleanup_names_truncated',
-        'cleanup_hidden', 'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
+        'cleanup_full', 'cleanup_boot', 'cleanup_boot_now', 'cleanup_same_boot',
+        'cleanup_names_truncated', 'cleanup_hidden', 'cleanup_age', 'desc_fail_at',
+        'desc_fail_age', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -239,6 +240,18 @@ check('service.sh 用 TMP_KEEP_LIST 并带默认回落',
       'sr_keep="${TMP_KEEP_LIST:-}"' in service_src
       and 'sr_keep="cleanup.stamp desc-fail.stamp install.warn"' in service_src
       and 'for sr_f in ${sr_keep}; do' in service_src)
+check('两个报告头有清理开机行',
+      'kv "清理开机"' in diag_src and '与当前一致' in diag_src
+      and 'echo "清理开机: boot=${cl_boot}（与当前一致）"' in collect_src
+      and 'echo "清理开机: 无"' in collect_src)
+check('监控页有复制完整名单按钮',
+      'id="diag-cleanup-copy-full"' in html_src and '复制完整名单' in html_src)
+check('main.js 上次开机灰色后缀与 boot 对照',
+      '上次开机' in js_src and 'old-boot-note' in js_src
+      and 'cleanup_boot_now' in js_src and ' / 当前 ' in js_src
+      and 'cleanup_full' in js_src and '完整名单已复制' in js_src)
+check('样式含 old-boot-note', '.old-boot-note {' in css_src
+      and 'color: var(--text-tertiary)' in css_src)
 check('main.js 本次开机标记与短表省略提示',
       'cleanup_same_boot' in js_src and '本次开机' in js_src
       and 'cleanup_names_truncated' in js_src and 'cleanup_hidden' in js_src
@@ -405,7 +418,8 @@ try:
                              capture_output=True, text=True, timeout=120)
     kv_clb = parse(res_clb.stdout)
     check('--view cleanup_boot=140 且 cleanup_same_boot=1 (同一次开机)',
-          kv_clb.get('cleanup_boot') == '140' and kv_clb.get('cleanup_same_boot') == '1',
+          kv_clb.get('cleanup_boot') == '140' and kv_clb.get('cleanup_same_boot') == '1'
+          and kv_clb.get('cleanup_boot_now') == '140',
           res_clb.stdout[-300:])
     check('--view (+2) → cleanup_names_truncated=1 cleanup_hidden=2',
           kv_clb.get('cleanup_names_truncated') == '1' and kv_clb.get('cleanup_hidden') == '2',
@@ -414,16 +428,18 @@ try:
     res_clb2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                               capture_output=True, text=True, timeout=120)
     kv_clb2 = parse(res_clb2.stdout)
-    check('boot.count 变化后 cleanup_same_boot=0',
-          kv_clb2.get('cleanup_boot') == '140' and kv_clb2.get('cleanup_same_boot') == '0',
+    check('boot.count 变化后 cleanup_same_boot=0 且 boot_now=141',
+          kv_clb2.get('cleanup_boot') == '140' and kv_clb2.get('cleanup_same_boot') == '0'
+          and kv_clb2.get('cleanup_boot_now') == '141',
           res_clb2.stdout[-300:])
     if boot_file.exists():
         boot_file.unlink()
     res_clb3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
                               capture_output=True, text=True, timeout=120)
     kv_clb3 = parse(res_clb3.stdout)
-    check('缺 boot.count 时 cleanup_same_boot=0',
-          kv_clb3.get('cleanup_same_boot') == '0', res_clb3.stdout[-300:])
+    check('缺 boot.count 时 cleanup_same_boot=0 且 boot_now=none',
+          kv_clb3.get('cleanup_same_boot') == '0' and kv_clb3.get('cleanup_boot_now') == 'none',
+          res_clb3.stdout[-300:])
     cl_file.write_text('cleanup_at=1790000000 cleanup_count=3 cleanup_names=diag.view,backup.stamp\n', encoding='utf-8')
     df_file = SANDBOX / 'tmp' / 'desc-fail.stamp'
     df_file.write_text('1790000123\n', encoding='utf-8')

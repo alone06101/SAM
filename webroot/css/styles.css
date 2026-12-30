@@ -385,6 +385,11 @@ body {
     text-decoration: underline dotted;
 }
 
+.old-boot-note {
+    color: var(--text-tertiary);
+    font-weight: 400;
+}
+
 .danger-text {
     color: #ff5c5c;
     font-weight: 600;

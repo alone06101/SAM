@@ -83,6 +83,23 @@ try:
     check('诊断含关键命令段', '关键命令' in diag.stdout)
     check('诊断含 DNS 检查输出', 'dns.sh check' in diag.stdout or 'DNS' in diag.stdout)
 
+    # 报告头「清理开机」行: cleanup_boot 与当前 tmp/boot.count 对照
+    (SANDBOX / 'tmp' / 'boot.count').write_text('140\n', encoding='utf-8')
+    (SANDBOX / 'tmp' / 'cleanup.stamp').write_text(
+        'cleanup_at=1790000000 cleanup_count=2 cleanup_names=a,b cleanup_full=a,b cleanup_boot=140\n',
+        encoding='utf-8')
+    diag_boot = run('diagnose.sh')
+    check('报告头清理开机与当前一致', '清理开机' in diag_boot.stdout
+          and 'boot=140（与当前一致）' in diag_boot.stdout, diag_boot.stdout[:500])
+    (SANDBOX / 'tmp' / 'boot.count').write_text('141\n', encoding='utf-8')
+    diag_boot2 = run('diagnose.sh')
+    check('报告头清理开机与当前不一致', 'boot=140（与当前不一致' in diag_boot2.stdout,
+          diag_boot2.stdout[:500])
+    for f in ('cleanup.stamp', 'boot.count'):
+        fp = SANDBOX / 'tmp' / f
+        if fp.exists():
+            fp.unlink()
+
     auto = run('diagnose.sh', '--auto-stop')
     check('--auto-stop 退出 0', auto.returncode == 0, auto.stderr[-300:])
     check('--auto-stop 输出自动停止分析', '服务自动停止分析' in auto.stdout)
@@ -97,6 +114,8 @@ try:
         text = reports[0].read_text(encoding='utf-8', errors='replace')
         check('报告含诊断全量输出', 'SAM 诊断报告' in text)
         check('报告含模块日志段', 'module.log' in text)
+        check('报告头含清理开机/上次清理/描述刷新失败行',
+              '清理开机' in text and '上次清理' in text and '描述刷新失败' in text)
     listed = run('collect.sh', 'list')
     check('collect list 退出 0', listed.returncode == 0, listed.stderr[-200:])
     check('collect list 列出报告', 'SAM-report-' in listed.stdout)

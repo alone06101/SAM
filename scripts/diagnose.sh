@@ -518,6 +518,7 @@ cleanup_names=${v_cleanup_names}
 cleanup_raw=${v_cleanup_raw}
 cleanup_full=${v_cleanup_full}
 cleanup_boot=${v_cleanup_boot}
+cleanup_boot_now=${v_boot_file}
 cleanup_same_boot=${v_cleanup_same_boot}
 cleanup_names_truncated=${v_cleanup_truncated}
 cleanup_hidden=${v_cleanup_hidden}
@@ -571,6 +572,18 @@ if [ -n "${cl_at_all}" ]; then
     kv "上次清理" "${cl_at_all} / ${cl_n_all:-0} 个"
 else
     kv "上次清理" "无"
+fi
+cl_boot_all=$(sed -n 's/.*cleanup_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+cur_boot_all=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
+case "${cur_boot_all}" in ''|*[!0-9]*) cur_boot_all="" ;; esac
+if [ -n "${cl_at_all}" ]; then
+    if [ -n "${cl_boot_all}" ] && [ "${cl_boot_all}" = "${cur_boot_all}" ]; then
+        kv "清理开机" "boot=${cl_boot_all}（与当前一致）"
+    else
+        kv "清理开机" "boot=${cl_boot_all:-none}（与当前不一致，当前 ${cur_boot_all:-未知}）"
+    fi
+else
+    kv "清理开机" "无"
 fi
 df_at_all=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
 case "${df_at_all}" in ''|*[!0-9]*) df_at_all="" ;; esac

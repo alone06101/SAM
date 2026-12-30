@@ -1,3 +1,11 @@
+# 2026.09.07.29
+## 监控卡「上次开机」灰后缀 / 复制完整名单按钮 / 明细 boot 对照 / 两报告头清理开机行
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_boot_now`（当前 tmp/boot.count，缺则 none），`--view` 键 29→30
+- `scripts/diagnose.sh` 全量报告头新增 `kv "清理开机"`（`boot=<b>（与当前一致）` / `boot=<b>（与当前不一致，当前 <n>）` / `无`）；`scripts/collect.sh` 报告头新增 `清理开机: boot=<b>（与当前一致）|boot=<b>（与当前不一致，当前 <n>）|无`
+- `webroot/index.html`：`.sub-tip-actions` 增 `#diag-cleanup-copy-full`「复制完整名单」；`webroot/css/styles.css` 增 `.old-boot-note`（`color: var(--text-tertiary)`）
+- `webroot/js/main.js`：`cleanup_same_boot=1` → 「· 本次开机」；= 0 且 `cleanup_boot` 有值 → span.old-boot-note「· 上次开机」；明细追加 ` · boot=<cleanup_boot> / 当前 <cleanup_boot_now>`；完整名单按钮写 `copyPlainText(cleanup_full || cleanup_names)`
+- 回归: `test_diag_view.py` `KEYS` 29→30，增 cleanup_boot_now=140/141/none、清理开机行、复制完整名单按钮、old-boot-note 样式断言；`test_diagnose.py` 增报告头清理开机一致/不一致动态断言与 collect 报告头三行断言
+
 # 2026.09.07.28
 ## 清理戳记录本次开机 / TMP_KEEP_LIST 名单化含 install.warn / 截断与省略项数可读 / 监控卡本次开机标记
 - `scripts/setting.sh` 新增 `TMP_KEEP_LIST="cleanup.stamp desc-fail.stamp install.warn"`；`scripts/service.sh` start 按 `${TMP_KEEP_LIST:-}` 循环 mv `.keep.` → `rm -rf ${TMP_PATH}/*` → 循环 mv 回，变量为空回落内置默认三项（install.warn 自此跨重启可见）

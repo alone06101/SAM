@@ -488,6 +488,7 @@ async function updateDiagView(watchSec, fromCache) {
     const cleanDetail = document.getElementById("diag-cleanup-detail");
     const cleanNames = document.getElementById("diag-cleanup-names");
     const cleanCopy = document.getElementById("diag-cleanup-copy");
+    const cleanCopyFull = document.getElementById("diag-cleanup-copy-full");
     // 距今秒数 → 中文相对时间；无值返回空串
     const relText = (sec) => {
         const sNum = parseInt(sec, 10);
@@ -505,9 +506,19 @@ async function updateDiagView(watchSec, fromCache) {
             const cLabel = pad2(cTime.getMonth() + 1) + "-" + pad2(cTime.getDate()) + " " +
                 pad2(cTime.getHours()) + ":" + pad2(cTime.getMinutes());
             const cRel = relText(map.cleanup_age);
-            const cBoot = (map.cleanup_same_boot === "1") ? " · 本次开机" : "";
+            // 本次开机 / 上次开机: 灰后缀用 span，避免整行变色
+            const cBootText = (map.cleanup_same_boot === "1")
+                ? " · 本次开机"
+                : ((map.cleanup_boot && map.cleanup_boot !== "none") ? " · 上次开机" : "");
             cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel +
-                (cRel ? "（距今 " + cRel + "）" : "") + cBoot + " ▸";
+                (cRel ? "（距今 " + cRel + "）" : "");
+            if (cBootText) {
+                const cBootSpan = document.createElement("span");
+                cBootSpan.className = "old-boot-note";
+                cBootSpan.textContent = cBootText;
+                cleanBox.appendChild(cBootSpan);
+            }
+            cleanBox.appendChild(document.createTextNode(" ▸"));
             cleanBox.classList.add("clickable");
             cleanBox.onclick = () => { if (cleanDetail) cleanDetail.classList.toggle("show"); };
             if (cleanNames) {
@@ -515,14 +526,25 @@ async function updateDiagView(watchSec, fromCache) {
                 const cNames = (cFull && cFull !== "none") ? cFull.split(",").join(" / ") : "-";
                 const cHidden = (map.cleanup_names_truncated === "1")
                     ? "（短表省略 " + (map.cleanup_hidden || "0") + " 项）" : "";
+                const bootNote = (map.cleanup_boot && map.cleanup_boot !== "none")
+                    ? " · boot=" + map.cleanup_boot + " / 当前 " + (map.cleanup_boot_now || "-") : "";
                 cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames + cHidden +
-                    " · 原文: " + (map.cleanup_raw || "-");
+                    " · 原文: " + (map.cleanup_raw || "-") + bootNote;
             }
             if (cleanCopy) {
                 cleanCopy.onclick = async (ev) => {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     const copied = await copyPlainText(map.cleanup_raw || "");
                     showToast(copied ? "清理原文已复制" : "复制未成功，按原文手抄");
+                };
+            }
+            if (cleanCopyFull) {
+                cleanCopyFull.onclick = async (ev) => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    const fullList = (map.cleanup_full && map.cleanup_full !== "none")
+                        ? map.cleanup_full : (map.cleanup_names || "");
+                    const copied = await copyPlainText(fullList);
+                    showToast(copied ? "完整名单已复制" : "复制未成功，按名单手抄");
                 };
             }
         } else {

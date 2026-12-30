@@ -185,6 +185,18 @@ do_collect(){
         else
             echo "上次清理: 无"
         fi
+        cl_boot=$(sed -n 's/.*cleanup_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        cur_boot=$(cat "${TMP_PATH}/boot.count" 2> /dev/null)
+        case "${cur_boot}" in ''|*[!0-9]*) cur_boot="" ;; esac
+        if [ -n "${cl_at}" ]; then
+            if [ -n "${cl_boot}" ] && [ "${cl_boot}" = "${cur_boot}" ]; then
+                echo "清理开机: boot=${cl_boot}（与当前一致）"
+            else
+                echo "清理开机: boot=${cl_boot:-none}（与当前不一致，当前 ${cur_boot:-未知}）"
+            fi
+        else
+            echo "清理开机: 无"
+        fi
         df_at=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
         case "${df_at}" in ''|*[!0-9]*) df_at="" ;; esac
         if [ -n "${df_at}" ]; then
