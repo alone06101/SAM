@@ -438,6 +438,14 @@ diag_view(){
     case "${v_abnormal}" in
         desc-watchdog-missing*) v_conclusion="[最近有守护缺失] ${v_conclusion}" ;;
     esac
+    v_cleanup_at="none"
+    v_cleanup_count="0"
+    if [ -f "${TMP_PATH}/cleanup.stamp" ]; then
+        v_cleanup_at=$(sed -n 's/^cleanup_at=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_count=$(sed -n 's/.*cleanup_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
+        [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
+    fi
     v_view_at=$(date +%s)
     v_view_out="state=${v_state:-unknown}
 services_down=${v_down}
@@ -455,6 +463,8 @@ watch_sec=${VIEW_WATCH_SEC}
 mihomo_sub=${v_sub}
 conclusion=${v_conclusion}
 abnormal=${v_abnormal}
+cleanup_at=${v_cleanup_at}
+cleanup_count=${v_cleanup_count}
 view_at=${v_view_at}"
     echo "${v_view_out}"
     # 落盘缓存(tmp/diag.view): WebUI 监控页进页面时先显示上次结论，再后台实时刷新

@@ -32,7 +32,8 @@ fails = []
 
 KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'watchdog_dead',
         'heartbeat_age', 'boot_state', 'start_fail', 'wifi_stops', 'peer_alive', 'v6_block',
-        'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal', 'view_at')
+        'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
+        'cleanup_at', 'cleanup_count', 'view_at')
 
 
 def check(name, cond, detail=''):
@@ -191,7 +192,7 @@ check('webui.sh switches 输出 install_warn_at / install_warn_source 独立键'
 check('webui.sh switches 输出 install_warn_origin/lines 与 sub_url_value',
       'echo "install_warn_origin=${inst_warn_origin}"' in webui_src
       and 'echo "install_warn_lines=${inst_warn_lines}"' in webui_src
-      and 'echo "sub_url_value=$(echo "${sub_raw}" | cut -c1-20)…"' in webui_src
+      and 'echo "sub_url_value=$(echo "${sub_raw}" | cut -c1-"${SUB_URL_MASK_LEN}")…"' in webui_src
       and '[ "${sub_raw}" != "()" ]' in webui_src
       and r's/.*origin_lines=\([^ ]*\).*/\1/p' in webui_src
       and r's/.*lines=\([^ ]*\).*/\1/p' in webui_src)
@@ -210,6 +211,16 @@ check('main.js 明细块带复制修复命令按钮并排',
       and 'sed -i ' in js_src and '/service.sh restart' in js_src
       and 'sub-tip-actions' in js_src)
 check('样式含 sub-tip-actions', '.sub-tip-actions {' in css_src)
+check('webui.sh 遮蔽长度变量化 SUB_URL_MASK_LEN', 'SUB_URL_MASK_LEN=20' in webui_src
+      and 'cut -c1-"${SUB_URL_MASK_LEN}"' in webui_src)
+check('main.js 订阅已配置带遮蔽 title', 'sub-url-mask' in js_src
+      and 'subMaskTitle' in js_src and '&quot;' in js_src and 'title="' in js_src)
+check('监控页有上次清理行 diag-cleanup', 'id="diag-cleanup"' in html_src)
+check('main.js 显示上次清理数量与时间', 'diag-cleanup' in js_src and 'cleanup_at' in js_src
+      and 'cleanup_count' in js_src and '个过期 tmp · ' in js_src and '上次清理: 无' in js_src)
+check('diagnose.sh 读 cleanup.stamp 输出两键',
+      'cleanup_at=${v_cleanup_at}' in diag_src and 'cleanup_count=${v_cleanup_count}' in diag_src
+      and 'cleanup.stamp' in diag_src and 'v_cleanup_at="none"' in diag_src)
 check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
 check('main.js 订阅空时点击展开提示',
       'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
@@ -297,6 +308,22 @@ try:
           'install_warn_at=' not in sw2.stdout and 'install_warn_source=' not in sw2.stdout
           and 'install_warn_origin=' not in sw2.stdout and 'install_warn_lines=' not in sw2.stdout,
           sw2.stdout[-300:])
+    # cleanup.stamp 动态: 有文件输出两键, 删除后回落 none/0
+    cl_file = SANDBOX / 'tmp' / 'cleanup.stamp'
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=3\n', encoding='utf-8')
+    res_cl = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                            capture_output=True, text=True, timeout=120)
+    kv_cl = parse(res_cl.stdout)
+    check('--view 读 cleanup.stamp 输出 cleanup_at=1790000000 cleanup_count=3',
+          kv_cl.get('cleanup_at') == '1790000000' and kv_cl.get('cleanup_count') == '3',
+          res_cl.stdout[-300:])
+    cl_file.unlink()
+    res_cl2 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                             capture_output=True, text=True, timeout=120)
+    kv_cl2 = parse(res_cl2.stdout)
+    check('无 cleanup.stamp 回落 cleanup_at=none cleanup_count=0',
+          kv_cl2.get('cleanup_at') == 'none' and kv_cl2.get('cleanup_count') == '0',
+          res_cl2.stdout[-300:])
     check('--view services_down_names 有值', bool(kv.get('services_down_names')), res.stdout[-300:])
     check('--view mihomo_sub 是 set/empty', kv.get('mihomo_sub') in ('set', 'empty'), res.stdout[-300:])
     check('--view services_down 与缺失名一致',

@@ -51,6 +51,8 @@ check('逐文件日志与汇总日志',
       '守护: 清理过期 ${cs_f}(超过 ${cs_label})' in wd_src
       and '守护: 清理 ${cs_n} 个过期 tmp 文件' in wd_src)
 check('mtime 非纯数字跳过', "''|*[!0-9]*) continue ;;" in wd_src)
+check('清理后写 cleanup.stamp', 'cleanup.stamp' in wd_src
+      and "cleanup_at=%s cleanup_count=%s" in wd_src)
 
 # --- 动态 ---
 try:
@@ -103,6 +105,10 @@ try:
     check('A 逐文件日志 7 天', '守护: 清理过期 backup.stamp(超过 7 天)' in out
           and '守护: 清理过期 backup.retry.stamp(超过 7 天)' in out, out[-300:])
     check('A 汇总日志 5 个', '守护: 清理 5 个过期 tmp 文件' in out, out[-300:])
+    cs_stamp = SANDBOX / 'tmp' / 'cleanup.stamp'
+    check('A 写出 cleanup.stamp 含 cleanup_count=5',
+          cs_stamp.exists() and 'cleanup_count=5' in cs_stamp.read_text(encoding='utf-8')
+          and 'cleanup_at=' in cs_stamp.read_text(encoding='utf-8'), 'cleanup.stamp 缺失')
 
     # 场景 B: 全新文件
     fb = [mk(n, 0, 'desc-watchdog-missing 2026-12-30 00:00:00 down=[mihomo]\n' if n == 'service.abnormal' else 'x\n')
@@ -110,6 +116,10 @@ try:
     res, out = run()
     check('B 新文件全部保留', all(f.exists() for f in fb), str([f.name for f in fb if not f.exists()]))
     check('B 无清理日志', '清理过期' not in out and '个过期 tmp 文件' not in out, out[-200:])
+    check('B 未清理时不改写 cleanup.stamp',
+          (SANDBOX / 'tmp' / 'cleanup.stamp').exists()
+          and 'cleanup_count=5' in (SANDBOX / 'tmp' / 'cleanup.stamp').read_text(encoding='utf-8'),
+          'B 改写了 cleanup.stamp')
     for f in fb:
         f.unlink()
 

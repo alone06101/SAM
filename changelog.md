@@ -1,3 +1,13 @@
+# 2026.09.07.25
+## 描述刷新失败兜底 / 遮蔽长度变量化+订阅 title / cleanup.stamp 与上次清理显示
+- `scripts/watchdog.sh`：12 轮 desc.sh 刷新后取 `desc_rc=$?`，非 0 时按 `tmp/desc-fail.stamp` 做 1 小时（3600 秒）节流并 `log "e" "守护: 刷新模块描述失败"`，成功清掉该戳
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：有清理时写 `tmp/cleanup.stamp` 一行 `cleanup_at=<epoch> cleanup_count=<n>`
+- `scripts/webui.sh`：顶部 `SUB_URL_MASK_LEN=20`，`sub_url_value` 改用 `cut -c1-"${SUB_URL_MASK_LEN}"`
+- `scripts/diagnose.sh` `diag_view()`：读 `tmp/cleanup.stamp` 输出 `cleanup_at`（缺省 none）与 `cleanup_count`（缺省 0）
+- `webroot/index.html`：诊断卡 `#diag-v6` 后加 `#diag-cleanup`「上次清理: -」；`main.js` `updateDiagView()` 显示「上次清理: N 个过期 tmp · MM-DD HH:MM」或「上次清理: 无」
+- `webroot/js/main.js`：诊断行「订阅: 已配置」改 `<span class="sub-url-mask" title="<遮蔽值>">已配置</span>`（遮蔽值里的双引号转 `&quot;`）
+- 回归: `test_diag_view.py` `KEYS` 17→19 并增 cleanup / 遮蔽变量 / 订阅 title / diag-cleanup 静态断言与 cleanup.stamp 动态断言；`test_watchdog_logic.py` 增 desc 失败兜底断言；`test_stale_tmp.py` 增 cleanup.stamp 静态与动态断言
+
 # 2026.09.07.24
 ## 每 12 轮刷描述段 / 订阅遮蔽 + 备份取原值恢复 / 独立 test_stale_tmp 回归
 - `scripts/watchdog.sh`：循环体加 `if [ $((loop_count % 12)) -eq 0 ]`（约 60 秒）执行 `SAM_DESC_NO_SPAWN=1 ${desc_sh} "${SCRIPTS_PATH}/update/desc.sh"`（`desc_sh` 优先 `/system/bin/sh`，否则 `sh`），同步覆盖 module.prop 后描述段不用等 service restart

@@ -114,6 +114,7 @@ cleanup_stale_tmp(){
     done
     if [ ${cs_n} -gt 0 ]; then
         log "i" "守护: 清理 ${cs_n} 个过期 tmp 文件"
+        printf 'cleanup_at=%s cleanup_count=%s\n' "$(date +%s)" "${cs_n}" > "${TMP_PATH}/cleanup.stamp" 2> /dev/null
     fi
 }
 
@@ -341,6 +342,19 @@ while true; do
     if [ $((loop_count % 12)) -eq 0 ]; then
         if [ -x /system/bin/sh ]; then desc_sh=/system/bin/sh; else desc_sh=sh; fi
         SAM_DESC_NO_SPAWN=1 ${desc_sh} "${SCRIPTS_PATH}/update/desc.sh" > /dev/null 2>&1
+        desc_rc=$?
+        if [ ${desc_rc} -ne 0 ]; then
+            # 失败只按小时记一次，避免每 12 轮刷日志
+            df_last=$(cat "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
+            case "${df_last}" in ''|*[!0-9]*) df_last=0 ;; esac
+            df_now=$(date +%s)
+            if [ $((df_now - df_last)) -ge 3600 ]; then
+                echo "${df_now}" > "${TMP_PATH}/desc-fail.stamp" 2> /dev/null
+                log "e" "守护: 刷新模块描述失败"
+            fi
+        else
+            rm -f "${TMP_PATH}/desc-fail.stamp" 2> /dev/null
+        fi
     fi
 
     cleanup_stale_tmp

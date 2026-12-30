@@ -1,3 +1,6 @@
+# 订阅遮蔽回显长度: sub_url_value 只留前 N 个字符
+SUB_URL_MASK_LEN=20
+
 # 加载基础脚本
 source "/data/adb/modules/SAM/scripts/base.sh"
 
@@ -123,7 +126,7 @@ get_switch_state(){
         *) echo "sub_url=set" ;;
     esac
     if [ -n "${sub_raw}" ] && [ "${sub_raw}" != "()" ]; then
-        echo "sub_url_value=$(echo "${sub_raw}" | cut -c1-20)…"
+        echo "sub_url_value=$(echo "${sub_raw}" | cut -c1-"${SUB_URL_MASK_LEN}")…"
     fi
     echo "lan=${LAN_ACCESS}"
     echo "block_ipv6_dns=${BLOCK_IPV6_DNS}"

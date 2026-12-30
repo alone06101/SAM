@@ -351,9 +351,13 @@ async function updateSwitchState() {
         if (sep > 0) map[line.slice(0, sep).trim()] = line.slice(sep + 1).trim();
     });
     const subEmpty = map.sub_url === "empty";
+    const subMaskTitle = (map.sub_url === "set" && map.sub_url_value)
+        ? String(map.sub_url_value).replace(/"/g, "&quot;") : "";
     const subText = subEmpty
-        ? '<span class="warn-text">空(mihomo 无法启动，点这里看填法)</span>'
-        : (map.sub_url === "set" ? "已配置" : "-");
+        ? '<span class="warn-text">空(mihomo 无法启动，点这里看填法)<\/span>'
+        : (map.sub_url === "set"
+            ? '<span class="sub-url-mask" title="' + subMaskTitle + '">已配置<\/span>'
+            : "-");
     box.innerHTML = "直通: " + (map.bypass || "-") +
         " · 局域网: " + (map.lan || "-") +
         " · IPv6DNS: " + (map.block_ipv6_dns || "-") +
@@ -480,6 +484,19 @@ async function updateDiagView(watchSec, fromCache) {
         " · 心跳 " + (map.heartbeat_age || "-") + "s" +
         " · 服务停止 " + (map.services_down || "?") +
         " · 未启用 " + (map.services_disabled || "0") + abnormalText;
+    const cleanBox = document.getElementById("diag-cleanup");
+    if (cleanBox) {
+        const cAt = map.cleanup_at;
+        if (cAt && cAt !== "none" && cAt !== "") {
+            const cTime = new Date(parseInt(cAt, 10) * 1000);
+            const pad2 = (n) => String(n).padStart(2, "0");
+            const cLabel = pad2(cTime.getMonth() + 1) + "-" + pad2(cTime.getDate()) + " " +
+                pad2(cTime.getHours()) + ":" + pad2(cTime.getMinutes());
+            cleanBox.textContent = "上次清理: " + (map.cleanup_count || "0") + " 个过期 tmp · " + cLabel;
+        } else {
+            cleanBox.textContent = "上次清理: 无";
+        }
+    }
 }
 
 // 一键取证: 生成报告并导出到 /sdcard/Download(collect.sh share)

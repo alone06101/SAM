@@ -19,6 +19,9 @@ check('LOG_MAX_SIZE=102400', 'LOG_MAX_SIZE=102400' in wd)
 check('退避比较带默认值', wd.count('BACKOFF_ROUNDS:-6') >= 3, str(wd.count('BACKOFF_ROUNDS:-6')))
 check('三服务退避变量', all(k in wd for k in ('sd_backoff', 'agh_backoff', 'mihomo_backoff')))
 
+check('desc 刷新失败按小时记日志并清戳',
+      '守护: 刷新模块描述失败' in wd and 'desc-fail.stamp' in wd and '3600' in wd
+      and 'desc_rc=$?' in wd and 'rm -f "${TMP_PATH}/desc-fail.stamp"' in wd)
 check('每 12 轮刷新 module.prop 描述段',
       'loop_count % 12' in wd and 'update/desc.sh' in wd
       and 'SAM_DESC_NO_SPAWN=1 ${desc_sh}' in wd
