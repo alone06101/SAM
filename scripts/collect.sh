@@ -179,7 +179,21 @@ do_collect(){
             echo "setting.conf 状态: 正常"
         fi
         if [ -f "${TMP_PATH}/install.warn" ]; then
-            echo "install.warn: $(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)"
+            iw_line=$(head -n 1 "${TMP_PATH}/install.warn" 2>/dev/null)
+            iw_at=$(echo "${iw_line}" | awk '{print $2" "$3}')
+            iw_origin=$(echo "${iw_line}" | sed -n 's/.*origin_lines=\([^ ]*\).*/\1/p')
+            iw_lines=$(echo "${iw_line}" | sed -n 's/.*lines=\([^ ]*\).*/\1/p')
+            iw_source=$(echo "${iw_line}" | sed -n 's/.*source=\([^ ]*\).*/\1/p')
+            case "${iw_source}" in
+                default) iw_source="默认配置" ;;
+                backup) iw_source="备份" ;;
+            esac
+            if [ -n "${iw_origin}" ] && [ -n "${iw_lines}" ]; then
+                echo "install.warn: 回填时间 ${iw_at} / 原有 ${iw_origin} 行 → 回填 ${iw_lines} 行 / 来源: ${iw_source:-未知}"
+            else
+                echo "install.warn: ${iw_line}"
+            fi
+            echo "install.warn 原文: ${iw_line}"
         else
             echo "install.warn: 无"
         fi

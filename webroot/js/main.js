@@ -395,6 +395,18 @@ async function updateSwitchState() {
             iwGuide.textContent = subTipEl ? subTipEl.textContent : "订阅为空时 mihomo 无法启动：编辑 setting.conf 的 SUB_URL 后重启服务";
             iwBox.appendChild(iwGuide);
         }
+        // 复制 SUB_URL 模板: 一键把 "SUB_URL=("")" 放进剪贴板，用户粘贴进 setting.conf 再填地址
+        const iwCopy = document.createElement("button");
+        iwCopy.id = "install-warn-copy";
+        iwCopy.className = "action-btn toggle-btn enable";
+        iwCopy.textContent = "复制 SUB_URL 模板";
+        iwCopy.onclick = async (ev) => {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            const tpl = 'SUB_URL=("")';
+            const copied = await copyPlainText(tpl);
+            showToast(copied ? ("已复制: " + tpl) : ("复制失败，请手动写入 " + tpl));
+        };
+        iwBox.appendChild(iwCopy);
         iwSpan.onclick = (ev) => {
             if (ev && ev.stopPropagation) ev.stopPropagation();
             iwBox.classList.toggle("show");
@@ -507,6 +519,30 @@ async function updateCollectLast() {
         " · " + (map.size || "?") + " 字节" +
         " · " + (map.mtime || "-");
     box.setAttribute("data-report", map.name || "");
+}
+
+// 复制任意纯文本: clipboard 优先，WebView 不支持时退回 execCommand
+async function copyPlainText(text) {
+    let done = false;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            done = true;
+        }
+    } catch (e) {}
+    if (!done) {
+        try {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            done = document.execCommand("copy");
+            document.body.removeChild(area);
+        } catch (e) {}
+    }
+    return done;
 }
 
 // 复制诊断结论: clipboard 优先，WebView 不支持时退回 execCommand

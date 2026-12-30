@@ -1,3 +1,11 @@
+# 2026.09.07.21
+## 报告头 install.warn 中文化 / 复制 SUB_URL 模板按钮 / 30 天清理过期 install.warn
+- `scripts/collect.sh` 报告信息头的 `install.warn` 行改为中文摘要「回填时间 <日期 时间> / 原有 N 行 → 回填 M 行 / 来源: 备份|默认配置」，原 `conf-restored ...` 行另起一行 `install.warn 原文:` 保留；无文件仍写 `install.warn: 无`
+- WebUI 监控页 `install.warn` 明细块（`#diag-install-warn`）追加「复制 SUB_URL 模板」按钮 `#install-warn-copy`，点击调 `copyPlainText('SUB_URL=("")')` 复制到剪贴板并 toast 回显
+- `webroot/js/main.js` 抽出通用 `copyPlainText(text)`（clipboard 优先，WebView 不支持时退回 `execCommand("copy")`）
+- `scripts/watchdog.sh` 每 2 轮轮转日志后检查 `tmp/install.warn` 的 mtime（`stat -c %Y`），超过 30 天（2592000 秒）即删除并 `log "i" "守护: 清理过期 install.warn(超过 30 天)"`
+- 回归: `test_diag_view.py` 增 collect 中文行/原文/来源断言、复制按钮断言、watchdog 30 天清理断言
+
 # 2026.09.07.20
 ## 回填明细中文化 / 默认回退带去填订阅指引 / switches 动态回归
 - `webroot/js/main.js`: 新增 `parseInstallWarn()` 解析 `conf-restored <日期 时间> origin_lines=N lines=M source=backup|default`；明细块改中文行「回填时间: … · 原 N 行 → M 行 · 来源: 备份|默认配置」，原文降为 `.sub-tip-raw` 小字

@@ -302,6 +302,20 @@ while true; do
         rotate_all_logs
     fi
 
+    # 过期 install.warn 清理: 超过 30 天的安装回填提示自动丢弃
+    if [ -f "${TMP_PATH}/install.warn" ]; then
+        iw_mtime=$(stat -c %Y "${TMP_PATH}/install.warn" 2> /dev/null)
+        case "${iw_mtime}" in
+            ''|*[!0-9]*) : ;;
+            *)
+                if [ $(( $(date +%s) - iw_mtime )) -ge 2592000 ]; then
+                    rm -f "${TMP_PATH}/install.warn" 2> /dev/null
+                    log "i" "守护: 清理过期 install.warn(超过 30 天)"
+                fi
+                ;;
+        esac
+    fi
+
     # 每天自动备份一次配置(BACKUP_CONF=true)；失败按小时重试，避免每轮刷日志
     if [ "${BACKUP_CONF}" = "true" ]; then
         backup_now=$(date +%s)

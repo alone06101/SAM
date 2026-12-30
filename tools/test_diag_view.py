@@ -67,6 +67,7 @@ def parse(text):
 
 
 diag_src = (REPO / 'scripts' / 'diagnose.sh').read_text(encoding='utf-8')
+watchdog_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
 webui_src = (REPO / 'scripts' / 'webui.sh').read_text(encoding='utf-8')
 html_src = (REPO / 'webroot' / 'index.html').read_text(encoding='utf-8')
 js_src = (REPO / 'webroot' / 'js' / 'main.js').read_text(encoding='utf-8')
@@ -160,9 +161,23 @@ check('main.js 默认回退明细带去填订阅指引', '默认配置' in js_sr
       and 'diag-sub-tip' in js_src)
 check('样式含副文本与指引块', '.sub-tip-raw {' in css_src and '.sub-tip-guide {' in css_src)
 check('样式含 danger-text', '.danger-text {' in css_src)
-check('collect.sh 报告头写 install.warn 与 broken 前 5 行',
-      'echo "install.warn: $(head -n 1 "${TMP_PATH}/install.warn"' in collect_src
+check('collect.sh 报告头把 install.warn 中文化并保留原文',
+      'install.warn: 回填时间 ${iw_at} / 原有 ${iw_origin} 行 → 回填 ${iw_lines} 行 / 来源: ' in collect_src
+      and 'echo "install.warn 原文: ${iw_line}"' in collect_src
+      and 'echo "install.warn: 无"' in collect_src
+      and 'default) iw_source="默认配置"' in collect_src
+      and 'backup) iw_source="备份"' in collect_src
       and 'setting.conf.broken 前 5 行' in collect_src)
+check('main.js 明细块带复制 SUB_URL 模板按钮',
+      'install-warn-copy' in js_src and '复制 SUB_URL 模板' in js_src
+      and 'function copyPlainText' in js_src and 'SUB_URL=("")' in js_src
+      and 'copyPlainText(tpl)' in js_src)
+check('watchdog.sh 清理超过 30 天的 install.warn',
+      'TMP_PATH}/install.warn' in watchdog_src
+      and 'stat -c %Y "${TMP_PATH}/install.warn"' in watchdog_src
+      and '2592000' in watchdog_src
+      and '清理过期 install.warn(超过 30 天)' in watchdog_src
+      and 'rm -f "${TMP_PATH}/install.warn"' in watchdog_src)
 check('监控页订阅填法提示块', 'id="diag-sub-tip"' in html_src and 'SUB_URL=()' in html_src)
 check('main.js 订阅空时点击展开提示',
       'diag-sub-tip' in js_src and 'classList.toggle("show")' in js_src and 'clickable' in js_src)
