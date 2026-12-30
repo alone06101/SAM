@@ -1,3 +1,10 @@
+# 2026.09.07.9
+## 新增能力
+- `collect.sh head <报告名> [行数]` 子命令: 输出报告前 N 行(默认 40、上限 400)；只接受 `SAM-report-*.txt` 且字符集 `[A-Za-z0-9._-]`，其余回「非法报告名」，不存在回「报告不存在」
+- 监控页报告历史可点开看摘要: 历史行变为 `.report-item` 可点，点了调 `collect head` 把前 40 行写进 `#diag-report-head` 摘要框(等宽 11px、可滚动)
+- `desc.sh` 守护缺失且 running 时给 `service.abnormal` 打标记 `desc-watchdog-missing <时间>`，`diagnose.sh` / `collect.sh` 的 service.abnormal 段可直接看到这次缺失
+- `tools/test_diag_view.py` 扩展: 断言 head 子命令(40 行/5 行/非法名/不存在)、摘要框与点击绑定、`service.abnormal` 标记
+
 # 2026.09.07.8
 ## 新增能力
 - `collect.sh recent [N]` 子命令: 输出最近 N 份报告(默认 3，上限 10)，每份一行 `name|size|mtime`，无报告回「暂无报告」

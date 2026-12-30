@@ -13,6 +13,7 @@
 #   sh collect.sh list     列出已有报告
 #   sh collect.sh last     输出最新一份报告的 path/name/size/mtime(key=value)
 #   sh collect.sh recent 3 输出最近 3 份报告(name|size|mtime)
+#   sh collect.sh head SAM-report-20261230-174057.txt 40  输出报告前 40 行(摘要)
 #
 # 安全:
 #   报告含订阅链接、节点地址、DNS 查询与内网信息，默认只写 root 可读目录；
@@ -245,6 +246,34 @@ list_reports(){
     ls -lh "${OUT_DIR}"/SAM-report-*.txt 2>/dev/null || echo "暂无报告"
 }
 
+# 报告摘要: head <SAM-report-*.txt> [行数(默认40)]，只允许报告名，防路径穿越
+report_head(){
+    pick="${1}"
+    lines_max="${2:-40}"
+    case "${lines_max}" in ''|*[!0-9]*) lines_max=40 ;; esac
+    [ "${lines_max}" -gt 400 ] && lines_max=400
+    case "${pick}" in
+        SAM-report-*.txt)
+            case "${pick}" in
+                *[!A-Za-z0-9._-]*)
+                    echo "非法报告名: ${pick}"
+                    return 1
+                    ;;
+            esac
+            ;;
+        *)
+            echo "非法报告名: ${pick}"
+            return 1
+            ;;
+    esac
+    pick_file="${OUT_DIR}/${pick}"
+    if [ ! -f "${pick_file}" ]; then
+        echo "报告不存在: ${pick}"
+        return 1
+    fi
+    head -n "${lines_max}" "${pick_file}"
+}
+
 # 最近 N 份报告(供 WebUI 监控页折叠列表)，每份一行: name|size|mtime
 recent_reports(){
     max_reports="${1:-3}"
@@ -295,13 +324,17 @@ case "${1}" in
     recent)
         recent_reports "${2:-3}"
         ;;
+    head)
+        report_head "${2}" "${3:-40}"
+        ;;
     *)
-        echo "用法: collect.sh [share|list|last|recent N]"
+        echo "用法: collect.sh [share|list|last|recent N|head 报告名]"
         echo "  无参数  生成报告到 ${OUT_DIR}"
         echo "  share   生成报告并复制一份到 ${SHARE_DIR}"
         echo "  list    列出已有报告"
         echo "  last    输出最新一份报告(path/name/size/mtime key=value)"
         echo "  recent [N]  输出最近 N 份报告(默认 3)，每份一行 name|size|mtime"
+        echo "  head <报告名> [行数]  输出报告前 N 行(默认 40，上限 400)"
         exit 1
         ;;
 esac

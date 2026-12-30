@@ -13,7 +13,8 @@
   9. 动态: --view 落盘 tmp/diag.view，webui.sh diagcached 返回同份缓存
  10. 动态: collect.sh last 空目录提示「暂无报告」，生成报告后给出 name/size/path
  11. 动态: collect.sh recent 3 输出 name|size|mtime 行
- 12. 动态: desc.sh 守护缺失时只在 running 态写 SERVICE-EVENT(测试用 SAM_DESC_NO_SPAWN=1 不拉起)
+ 12. 动态: desc.sh 守护缺失时只在 running 态写 SERVICE-EVENT(测试用 SAM_DESC_NO_SPAWN=1 不拉起)，并打 service.abnormal 标记
+ 13. 动态: collect.sh head <报告名> 输出摘要(默认40行)、拒绝非法名与不存在报告
 """
 import os
 import pathlib
@@ -113,6 +114,17 @@ check('collect.sh 有 last_report', 'last_report(){' in collect_src)
 check('collect.sh 有 last 分支', '    last)' in collect_src)
 check('collect.sh last 输出 name/size/mtime',
       'echo "name=' in collect_src and 'echo "size=' in collect_src and 'echo "mtime=' in collect_src)
+check('collect.sh 有 report_head', 'report_head(){' in collect_src)
+check('collect.sh 有 head 分支', '    head)' in collect_src)
+check('collect.sh head 只允许报告名', 'SAM-report-*.txt)' in collect_src)
+check('collect.sh head 拒绝非法名', '非法报告名: ' in collect_src)
+css_src = (REPO / 'webroot' / 'css' / 'styles.css').read_text(encoding='utf-8')
+check('监控页有摘要 pre', 'id="diag-report-head"' in html_src)
+check('样式含 report-item', '.report-item {' in css_src)
+check('样式含 report-head', '.report-head {' in css_src)
+check('main.js 定义 showReportHead', 'function showReportHead(' in js_src)
+check('main.js 调 collect head', 'webui.sh collect head' in js_src)
+check('main.js 历史行可点', 'data-report=' in js_src)
 check('collect.sh 有 recent_reports', 'recent_reports(){' in collect_src)
 check('collect.sh 有 recent 分支', '    recent)' in collect_src)
 check('collect.sh recent 用竖线分隔', '|$(wc -c' in collect_src)
@@ -209,6 +221,26 @@ try:
     check('collect recent name 是报告名', bool(recent_lines) and recent_lines[0].startswith('SAM-report-'),
           str(recent_lines)[-200:])
 
+    if recent_lines:
+        report_name = recent_lines[0].split('|')[0]
+        head = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'head', report_name],
+                              capture_output=True, text=True, timeout=120)
+        check('collect head 退出 0', head.returncode == 0, head.stderr[-200:])
+        head_lines = head.stdout.splitlines()
+        check('collect head 输出行数 <= 40', 0 < len(head_lines) <= 40, f'lines={len(head_lines)}')
+        check('collect head 内容非空', len(head.stdout.strip()) > 0)
+        head5 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'head', report_name, '5'],
+                               capture_output=True, text=True, timeout=120)
+        check('collect head 5 输出 <= 5 行', len(head5.stdout.splitlines()) <= 5, head5.stdout[-200:])
+    bad = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'head', '../evil.txt'],
+                         capture_output=True, text=True, timeout=120)
+    check('collect head 拒绝非法名', bad.returncode != 0 and '非法报告名' in bad.stdout,
+          f'rc={bad.returncode} {bad.stdout[-200:]}')
+    missing = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'collect.sh'), 'head', 'SAM-report-nope.txt'],
+                             capture_output=True, text=True, timeout=120)
+    check('collect head 报告不存在', missing.returncode != 0 and '报告不存在' in missing.stdout,
+          f'rc={missing.returncode} {missing.stdout[-200:]}')
+
     # 宿主(与设备共享进程命名空间)可能已有 watchdog 在跑，此时 desc 走存活分支，
     # 缺失事件断言只在没有宿主 watchdog 的环境(CI)里校验
     host_watchdog = subprocess.run(['pgrep', '-f', '/data/adb/modules/SAM/scripts/watchdog.sh'],
@@ -240,6 +272,10 @@ try:
         log_after2 = log_path.read_text(encoding='utf-8') if log_path.is_file() else ''
         check('running 态写 desc 缺失事件',
               'desc: watchdog missing' in log_after2, log_after2[-200:])
+        abnormal = SANDBOX / 'tmp' / 'service.abnormal'
+        check('running 态打 service.abnormal 标记',
+              abnormal.is_file() and 'desc-watchdog-missing' in abnormal.read_text(encoding='utf-8'),
+              abnormal.read_text(encoding='utf-8') if abnormal.is_file() else 'missing')
 
     # desc.sh 在沙盒里执行后 module.prop 应带上守护状态段
     desc = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'update' / 'desc.sh')],

@@ -357,8 +357,24 @@ async function updateCollectHistory() {
     const lines = text.split("\n").filter(line => line.indexOf("|") > 0);
     box.innerHTML = lines.map(line => {
         const parts = line.split("|");
-        return "· " + parts[0] + "<br>" + parts[1] + " 字节 · " + parts[2];
-    }).join("<br>");
+        return "<div class=\"report-item\" data-report=\"" + parts[0] + "\">· " + parts[0] +
+            "<br>" + parts[1] + " 字节 · " + parts[2] + "</div>";
+    }).join("");
+    box.querySelectorAll(".report-item").forEach(item => {
+        item.addEventListener("click", () => {
+            showReportHead(item.getAttribute("data-report"));
+        });
+    });
+}
+
+// 报告摘要: 读 collect.sh head <报告名> 的前 40 行
+async function showReportHead(name) {
+    const pre = document.getElementById("diag-report-head");
+    if (!pre) return;
+    if (!name) return;
+    pre.textContent = "读取 " + name + " ......";
+    const out = await exec(`su -c "${scripts_path}/webui.sh collect head ${name}"`);
+    pre.textContent = (out.stdout || "").trim() || "无内容";
 }
 
 // 上次取证报告: 读 collect.sh last 的 path/name/size/mtime

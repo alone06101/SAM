@@ -56,6 +56,8 @@ else
         running)
             record_service_event "desc: watchdog missing"
             log "e" "描述刷新: 守护进程缺失，触发拉起 supervisor/watchdog"
+            # 打上异常标记: diagnose/collect 的 service.abnormal 段能直接看到这次缺失
+            echo "desc-watchdog-missing $(date '+%Y-%m-%d %H:%M:%S')" > "${TMP_PATH}/service.abnormal" 2>/dev/null || true
             if [ "${SAM_DESC_NO_SPAWN:-0}" != "1" ]; then
                 if pgrep -f "${SCRIPTS_PATH}/supervisor.sh" >/dev/null 2>&1; then
                     detach_exec sh "${SCRIPTS_PATH}/watchdog.sh" >/dev/null 2>&1
