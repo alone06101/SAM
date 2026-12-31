@@ -238,6 +238,13 @@ do_collect(){
         else
             echo "上一次清理: 无"
         fi
+        cl_prev_names=$(sed -n 's/.*cleanup_prev_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        if [ -n "${cl_at}" ] && [ -n "${cl_prev_at}" ] && [ "${cl_prev_at}" != "none" ] \
+            && [ -n "${cl_prev_names}" ] && [ "${cl_prev_names}" != "none" ]; then
+            echo "上次名单: ${cl_prev_names}"
+        else
+            echo "上次名单: 无"
+        fi
         df_at=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
         case "${df_at}" in ''|*[!0-9]*) df_at="" ;; esac
         if [ -n "${df_at}" ]; then

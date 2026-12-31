@@ -658,6 +658,13 @@ if [ -n "${cl_at_all}" ] && [ -n "${cl_prev_at_all}" ] && [ "${cl_prev_at_all}" 
 else
     kv "上一次清理" "无"
 fi
+cl_prev_names_all=$(sed -n 's/.*cleanup_prev_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+if [ -n "${cl_at_all}" ] && [ -n "${cl_prev_at_all}" ] && [ "${cl_prev_at_all}" != "none" ] \
+    && [ -n "${cl_prev_names_all}" ] && [ "${cl_prev_names_all}" != "none" ]; then
+    kv "上次名单" "${cl_prev_names_all}"
+else
+    kv "上次名单" "无"
+fi
 df_at_all=$(head -n 1 "${TMP_PATH}/desc-fail.stamp" 2> /dev/null)
 case "${df_at_all}" in ''|*[!0-9]*) df_at_all="" ;; esac
 if [ -n "${df_at_all}" ]; then

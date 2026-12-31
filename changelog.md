@@ -1,3 +1,9 @@
+# 2026.09.07.34
+## 报告头「上次名单」行 / 摘要行带 prev_names 与 prev_truncated / --view 键数硬门禁
+- `scripts/diagnose.sh` 全量报告头新增 `kv "上次名单"`（原值含 (+N)，无 prev 或缺键写「无」）；`scripts/collect.sh` 报告头同款 `上次名单: <原值|无>` 行
+- `webroot/js/main.js` `#diag-cleanup-copy-summary` 摘要行追加 `prev_names=` 与 `prev_truncated=`（缺省 0）
+- 回归: `tools/test_diag_view.py` 新增 `key_counts()`，断言 `--view` 键数精确等于 `KEYS`（38）且无重复键与多余键；`test_diagnose.py` 增报告头/collect「上次名单」原值断言；`test_webui_monitor.py` 增摘要行字段断言
+
 # 2026.09.07.33
 ## 上次名单截断解析 / 复制上次清理按钮 / collect 上一次清理带距今
 - `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_prev_names_truncated`（上次名单含 (+N) 为 1）与 `cleanup_prev_hidden`（N），`--view` 键 36→38

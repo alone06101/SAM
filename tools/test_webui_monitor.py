@@ -55,6 +55,9 @@ check('main.js 复制上次清理绑定与字段',
       and 'cleanCopyPrev.hidden = !hasPrev' in js)
 check('main.js 无清理戳时隐藏上次清理按钮',
       'if (cleanCopyPrev) cleanCopyPrev.hidden = true;' in js)
+check('main.js 摘要行含 prev_names 与 prev_truncated',
+      '" prev_names="' in js and '" prev_truncated="' in js
+      and 'cleanup_prev_names_truncated || "0"' in js)
 check('main.js 上次清单截断显示 (+N 项)',
       'cleanup_prev_names_truncated === "1"' in js and '… (+' in js
       and 'cleanup_prev_hidden' in js)

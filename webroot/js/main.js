@@ -575,7 +575,9 @@ async function updateDiagView(watchSec, fromCache) {
                         " boot=" + dash(map.cleanup_boot) +
                         " prev_at=" + dash(map.cleanup_prev_at) +
                         " prev_count=" + (map.cleanup_prev_count || "0") +
-                        " prev_boot=" + dash(map.cleanup_prev_boot);
+                        " prev_boot=" + dash(map.cleanup_prev_boot) +
+                        " prev_names=" + dash(map.cleanup_prev_names) +
+                        " prev_truncated=" + (map.cleanup_prev_names_truncated || "0");
                     const copied = await copyPlainText(sumLine);
                     showToast(copied ? "清理摘要已复制" : "复制未成功，按摘要手抄");
                 };

@@ -72,6 +72,16 @@ def parse(text):
     return result
 
 
+def key_counts(text):
+    counts = {}
+    for line in text.splitlines():
+        sep = line.find('=')
+        if sep > 0:
+            k = line[:sep].strip()
+            counts[k] = counts.get(k, 0) + 1
+    return counts
+
+
 diag_src = (REPO / 'scripts' / 'diagnose.sh').read_text(encoding='utf-8')
 watchdog_src = (REPO / 'scripts' / 'watchdog.sh').read_text(encoding='utf-8')
 webui_src = (REPO / 'scripts' / 'webui.sh').read_text(encoding='utf-8')
@@ -375,6 +385,11 @@ try:
     kv = parse(res.stdout)
     for key in KEYS:
         check(f'--view 输出 {key}', key in kv, res.stdout[-300:])
+    kc = key_counts(res.stdout)
+    check('--view 键数精确等于 KEYS', len(kv) == len(KEYS), f'{len(kv)} vs {len(KEYS)}')
+    dups = [k for k, c in kc.items() if c > 1]
+    check('--view 无重复键', not dups, str(dups))
+    check('--view 全部 KEYS 都有值(键数=KEYS 数)', len(kc) == len(KEYS), str(sorted(set(kc) - set(KEYS))))
     check('--view 不打印全量报告', 'SAM 诊断报告' not in res.stdout)
     check('--view conclusion 非空', bool(kv.get('conclusion')), res.stdout[-300:])
     # install.warn source=default 的动态断言
@@ -422,6 +437,10 @@ try:
     check('--view 读 cleanup.stamp 输出 cleanup_at=1790000000 cleanup_count=3',
           kv_cl.get('cleanup_at') == '1790000000' and kv_cl.get('cleanup_count') == '3',
           res_cl.stdout[-300:])
+    check('--view 读 cleanup.stamp 输出 cleanup_prev_names 回落 none 且 truncated=0 hidden=0',
+          kv_cl.get('cleanup_prev_names') == 'none'
+          and kv_cl.get('cleanup_prev_names_truncated') == '0'
+          and kv_cl.get('cleanup_prev_hidden') == '0', res_cl.stdout[-300:])
     check('--view 读 cleanup.stamp 输出 cleanup_names 与 cleanup_raw',
           kv_cl.get('cleanup_names') == 'diag.view,backup.stamp'
           and 'cleanup_names=diag.view,backup.stamp' in (kv_cl.get('cleanup_raw') or ''),
