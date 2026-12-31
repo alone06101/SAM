@@ -1,3 +1,10 @@
+# 2026.09.07.33
+## 上次名单截断解析 / 复制上次清理按钮 / collect 上一次清理带距今
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_prev_names_truncated`（上次名单含 (+N) 为 1）与 `cleanup_prev_hidden`（N），`--view` 键 36→38
+- `webroot/index.html`：`.sub-tip-actions` 增 `#diag-cleanup-copy-prev`「复制上次清理」；`webroot/js/main.js` 上次名单截断时把尾部 `(+N)` 展开为「… (+N 项)」，按钮写 `copyPlainText("上次清理: at=… count=… boot=… names=…")`，无 prev_at 或无清理戳时隐藏
+- `scripts/collect.sh` 报告头「上一次清理」补（距今 <刚刚|N 分钟前|N 小时前|N 天前>），口径与「上次清理」一致
+- 回归: `test_diag_view.py` `KEYS` 36→38，增 prev 截断动态断言；`test_diagnose.py` collect 报告头断言改带距今；`test_stale_tmp.py` 增场景 I（prev_names 带 (+1) 原样继承）；`test_webui_monitor.py` 增按钮、字段、截断展示断言
+
 # 2026.09.07.32
 ## 报告头「上一次清理」行 / 上次清理名单 prev_names / 复制清理摘要按钮
 - `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前读旧戳 `cleanup_names`（缺/null 回落 none，变量 `cs_prev_names`），写戳行追加 `cleanup_prev_names=<名单|none>`

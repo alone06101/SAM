@@ -47,6 +47,17 @@ check('main.js 摘要按钮绑定与摘要行字段',
       and '清理摘要已复制' in js)
 check('main.js 无清理戳时隐藏摘要按钮', 'if (cleanCopySum) cleanCopySum.hidden = true;' in js)
 check('main.js 明细显示上次清单', ' · 上次清单: ' in js and 'cleanup_prev_names' in js)
+check('index.html 复制上次清理按钮', 'id="diag-cleanup-copy-prev"' in html
+      and '复制上次清理' in html)
+check('main.js 复制上次清理绑定与字段',
+      'cleanCopyPrev.onclick' in js and '"上次清理: at="' in js
+      and '" names="' in js and '上次清单已复制' in js
+      and 'cleanCopyPrev.hidden = !hasPrev' in js)
+check('main.js 无清理戳时隐藏上次清理按钮',
+      'if (cleanCopyPrev) cleanCopyPrev.hidden = true;' in js)
+check('main.js 上次清单截断显示 (+N 项)',
+      'cleanup_prev_names_truncated === "1"' in js and '… (+' in js
+      and 'cleanup_prev_hidden' in js)
 
 check('webui.sh pid 分支 watchdog', 'pgrep -f "${SCRIPTS_PATH}/watchdog.sh"' in webui)
 check('webui.sh pid 分支 supervisor', 'pgrep -f "${SCRIPTS_PATH}/supervisor.sh"' in webui)

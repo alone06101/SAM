@@ -212,11 +212,28 @@ do_collect(){
         cl_prev_at=$(sed -n 's/.*cleanup_prev_at=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         cl_prev_n=$(sed -n 's/.*cleanup_prev_count=\([0-9]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         cl_prev_boot=$(sed -n 's/.*cleanup_prev_boot=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        cl_prev_rel=""
+        case "${cl_prev_at}" in
+            ''|none|*[!0-9]*) cl_prev_rel="" ;;
+            *)
+                cl_prev_age=$(( $(date +%s) - cl_prev_at ))
+                [ ${cl_prev_age} -lt 0 ] && cl_prev_age=0
+                if [ ${cl_prev_age} -lt 60 ]; then
+                    cl_prev_rel="刚刚"
+                elif [ ${cl_prev_age} -lt 3600 ]; then
+                    cl_prev_rel="$((cl_prev_age / 60)) 分钟前"
+                elif [ ${cl_prev_age} -lt 86400 ]; then
+                    cl_prev_rel="$((cl_prev_age / 3600)) 小时前"
+                else
+                    cl_prev_rel="$((cl_prev_age / 86400)) 天前"
+                fi
+                ;;
+        esac
         if [ -n "${cl_at}" ] && [ -n "${cl_prev_at}" ] && [ "${cl_prev_at}" != "none" ]; then
             if [ -n "${cl_prev_boot}" ] && [ "${cl_prev_boot}" = "${cur_boot}" ]; then
-                echo "上一次清理: ${cl_prev_at} / ${cl_prev_n:-0} 个 · boot=${cl_prev_boot}（与当前一致）"
+                echo "上一次清理: ${cl_prev_at} / ${cl_prev_n:-0} 个（距今 ${cl_prev_rel}） · boot=${cl_prev_boot}（与当前一致）"
             else
-                echo "上一次清理: ${cl_prev_at} / ${cl_prev_n:-0} 个 · boot=${cl_prev_boot:-none}（与当前不一致，当前 ${cur_boot:-未知}）"
+                echo "上一次清理: ${cl_prev_at} / ${cl_prev_n:-0} 个（距今 ${cl_prev_rel}） · boot=${cl_prev_boot:-none}（与当前不一致，当前 ${cur_boot:-未知}）"
             fi
         else
             echo "上一次清理: 无"

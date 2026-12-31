@@ -490,6 +490,7 @@ async function updateDiagView(watchSec, fromCache) {
     const cleanCopy = document.getElementById("diag-cleanup-copy");
     const cleanCopyFull = document.getElementById("diag-cleanup-copy-full");
     const cleanCopySum = document.getElementById("diag-cleanup-copy-summary");
+    const cleanCopyPrev = document.getElementById("diag-cleanup-copy-prev");
     // 距今秒数 → 中文相对时间；无值返回空串
     const relText = (sec) => {
         const sNum = parseInt(sec, 10);
@@ -542,8 +543,13 @@ async function updateDiagView(watchSec, fromCache) {
                         ? " · boot=" + map.cleanup_prev_boot +
                           (map.cleanup_prev_same_boot === "1" ? "（与当前一致）" : "（与当前不一致）")
                         : "";
-                    const pNames = (map.cleanup_prev_names && map.cleanup_prev_names !== "none")
+                    let pNames = (map.cleanup_prev_names && map.cleanup_prev_names !== "none")
                         ? map.cleanup_prev_names.split(",").join(" / ") : "-";
+                    // 上次名单被截断时把尾部 (+N) 展开成可读的「… (+N 项)」
+                    if (map.cleanup_prev_names_truncated === "1") {
+                        const pHidden = map.cleanup_prev_hidden || "0";
+                        pNames = pNames.replace("(+" + pHidden + ")", "… (+" + pHidden + " 项)");
+                    }
                     prevNote = " · 上次: " + p2(pT.getMonth() + 1) + "-" + p2(pT.getDate()) + " " +
                         p2(pT.getHours()) + ":" + p2(pT.getMinutes()) +
                         (pRel ? "（距今 " + pRel + "）" : "") +
@@ -574,6 +580,20 @@ async function updateDiagView(watchSec, fromCache) {
                     showToast(copied ? "清理摘要已复制" : "复制未成功，按摘要手抄");
                 };
             }
+            if (cleanCopyPrev) {
+                const hasPrev = (map.cleanup_prev_at && map.cleanup_prev_at !== "none");
+                cleanCopyPrev.hidden = !hasPrev;
+                cleanCopyPrev.onclick = async (ev) => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    const dashP = (v) => (v && v !== "none" && v !== "") ? v : "-";
+                    const prevLine = "上次清理: at=" + dashP(map.cleanup_prev_at) +
+                        " count=" + (map.cleanup_prev_count || "0") +
+                        " boot=" + dashP(map.cleanup_prev_boot) +
+                        " names=" + dashP(map.cleanup_prev_names);
+                    const copied = await copyPlainText(prevLine);
+                    showToast(copied ? "上次清单已复制" : "复制未成功，按清单手抄");
+                };
+            }
             if (cleanCopyFull) {
                 // 没截断时短表就是全量，完整名单按钮与「复制清理原文」重复，直接收起
                 cleanCopyFull.hidden = (map.cleanup_names_truncated !== "1");
@@ -594,6 +614,7 @@ async function updateDiagView(watchSec, fromCache) {
             if (cleanNames) cleanNames.textContent = "-";
             if (cleanCopyFull) cleanCopyFull.hidden = true;
             if (cleanCopySum) cleanCopySum.hidden = true;
+            if (cleanCopyPrev) cleanCopyPrev.hidden = true;
         }
     }
     const dfBox = document.getElementById("diag-descfail");

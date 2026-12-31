@@ -127,8 +127,9 @@ try:
         check('报告含模块日志段', 'module.log' in text)
         check('报告头含清理开机/上次清理/描述刷新失败行',
               '清理开机' in text and '上次清理' in text and '描述刷新失败' in text)
-        check('collect 报告头含上一次清理行(一致)',
-              '上一次清理: 1790000000 / 2 个 · boot=141（与当前一致）' in text)
+        check('collect 报告头含上一次清理行(一致)带距今',
+              '上一次清理: 1790000000 / 2 个（距今 ' in text
+              and ' · boot=141（与当前一致）' in text)
     listed = run('collect.sh', 'list')
     check('collect list 退出 0', listed.returncode == 0, listed.stderr[-200:])
     check('collect list 列出报告', 'SAM-report-' in listed.stdout)

@@ -445,6 +445,8 @@ diag_view(){
     v_cleanup_prev_at="none"
     v_cleanup_prev_count="0"
     v_cleanup_prev_names="none"
+    v_cleanup_prev_truncated=0
+    v_cleanup_prev_hidden=0
     v_cleanup_prev_age="none"
     v_cleanup_prev_boot="none"
     v_cleanup_prev_same_boot=0
@@ -503,6 +505,22 @@ diag_view(){
             v_cleanup_hidden=0
             ;;
     esac
+    # 上一次清理名单截断标记: cleanup_prev_names 形如 a,b,c(+N) → truncated=1 hidden=N
+    case "${v_cleanup_prev_names}" in
+        ''|none)
+            v_cleanup_prev_truncated=0
+            v_cleanup_prev_hidden=0
+            ;;
+        *"(+"*)
+            v_cleanup_prev_truncated=1
+            v_cleanup_prev_hidden=$(printf '%s' "${v_cleanup_prev_names}" | sed -n 's/.*(+\([0-9]*\)).*/\1/p')
+            case "${v_cleanup_prev_hidden}" in ''|*[!0-9]*) v_cleanup_prev_hidden=0 ;; esac
+            ;;
+        *)
+            v_cleanup_prev_truncated=0
+            v_cleanup_prev_hidden=0
+            ;;
+    esac
     # 上一次清理距今秒数与开机对照
     case "${v_cleanup_prev_at}" in
         ''|none|*[!0-9]*) v_cleanup_prev_age="none" ;;
@@ -548,6 +566,8 @@ cleanup_prev_age=${v_cleanup_prev_age}
 cleanup_prev_boot=${v_cleanup_prev_boot}
 cleanup_prev_same_boot=${v_cleanup_prev_same_boot}
 cleanup_prev_names=${v_cleanup_prev_names}
+cleanup_prev_names_truncated=${v_cleanup_prev_truncated}
+cleanup_prev_hidden=${v_cleanup_prev_hidden}
 cleanup_same_boot=${v_cleanup_same_boot}
 cleanup_names_truncated=${v_cleanup_truncated}
 cleanup_hidden=${v_cleanup_hidden}

@@ -219,6 +219,16 @@ try:
     check('H 第二次 prev_boot=上一次 boot(140)', 'cleanup_prev_boot=140' in second, second.strip())
     check('H 第二次 prev_names=上一次名单(backup.stamp)',
           'cleanup_prev_names=backup.stamp' in second, second.strip())
+
+    # 场景 I: 上一轮名单截断含 (+1) → 下次清理 prev_names 原样带 (+1)
+    cs_h.write_text('cleanup_at=1790000000 cleanup_count=7 cleanup_names=a,b,c,d,e,f(+1) '
+                    'cleanup_full=a,b,c,d,e,f,g cleanup_boot=140\n', encoding='utf-8')
+    mk('backup.stamp', 8, '1790000000\n')
+    res, out = run()
+    third = cs_h.read_text(encoding='utf-8')
+    check('I prev_names 带 (+1) 原样继承',
+          'cleanup_prev_names=a,b,c,d,e,f(+1)' in third, third.strip())
+    check('I 本次 names=backup.stamp', 'cleanup_names=backup.stamp' in third, third.strip())
 except Exception as exc:  # noqa: BLE001
     check('动态段无异常', False, repr(exc))
 
