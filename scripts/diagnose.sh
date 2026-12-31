@@ -445,6 +445,7 @@ diag_view(){
     v_cleanup_prev_at="none"
     v_cleanup_prev_count="0"
     v_cleanup_prev_names="none"
+    v_cleanup_prev_full="none"
     v_cleanup_prev_truncated=0
     v_cleanup_prev_hidden=0
     v_cleanup_prev_age="none"
@@ -472,7 +473,9 @@ diag_view(){
         case "${v_cleanup_prev_count}" in ''|*[!0-9]*) v_cleanup_prev_count="0" ;; esac
         case "${v_cleanup_prev_boot}" in ''|null) v_cleanup_prev_boot="none" ;; esac
         v_cleanup_prev_names=$(sed -n 's/.*cleanup_prev_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
+        v_cleanup_prev_full=$(sed -n 's/.*cleanup_prev_full=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         case "${v_cleanup_prev_names}" in ''|null) v_cleanup_prev_names="none" ;; esac
+        case "${v_cleanup_prev_full}" in ''|null) v_cleanup_prev_full="none" ;; esac
         [ -z "${v_cleanup_at}" ] && v_cleanup_at="none"
         [ -z "${v_cleanup_count}" ] && v_cleanup_count="0"
         [ -z "${v_cleanup_names}" ] && v_cleanup_names="none"
@@ -566,6 +569,7 @@ cleanup_prev_age=${v_cleanup_prev_age}
 cleanup_prev_boot=${v_cleanup_prev_boot}
 cleanup_prev_same_boot=${v_cleanup_prev_same_boot}
 cleanup_prev_names=${v_cleanup_prev_names}
+cleanup_prev_full=${v_cleanup_prev_full}
 cleanup_prev_names_truncated=${v_cleanup_prev_truncated}
 cleanup_prev_hidden=${v_cleanup_prev_hidden}
 cleanup_same_boot=${v_cleanup_same_boot}

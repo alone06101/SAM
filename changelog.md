@@ -1,3 +1,11 @@
+# 2026.09.07.35
+## 上次完整名单 prev_full 传递 / 复制上次完整名单按钮 / collect 上次名单省略项数
+- `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前读旧戳 `cleanup_full`（缺/null 回落 none，变量 `cs_prev_full`），写戳行追加 `cleanup_prev_full=<名单|none>`
+- `scripts/diagnose.sh` `diag_view()`：新增 `cleanup_prev_full`（缺/null 回落 none），`--view` 键 38→39
+- `webroot/js/main.js`：上次名单截断且 `cleanup_prev_full` 有值时，`#diag-cleanup-copy-prev` 文案切「复制上次完整名单（共 N 项）」、复制内容 `names=` 取完整名单、toast「上次完整名单已复制」
+- `scripts/collect.sh` 报告头「上次名单」在含 (+N) 时追加「（短表省略 N 项）」
+- 回归: `test_diag_view.py` `KEYS` 38→39，增 prev_full 动态/回落与静态断言；`test_stale_tmp.py` 场景 I 增 prev_full 继承（a,b,c,d,e,f,g）；`test_diagnose.py` collect 上次名单断言带省略项数；`test_webui_monitor.py` 增完整名单按钮文案断言
+
 # 2026.09.07.34
 ## 报告头「上次名单」行 / 摘要行带 prev_names 与 prev_truncated / --view 键数硬门禁
 - `scripts/diagnose.sh` 全量报告头新增 `kv "上次名单"`（原值含 (+N)，无 prev 或缺键写「无」）；`scripts/collect.sh` 报告头同款 `上次名单: <原值|无>` 行

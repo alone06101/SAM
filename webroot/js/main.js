@@ -585,15 +585,24 @@ async function updateDiagView(watchSec, fromCache) {
             if (cleanCopyPrev) {
                 const hasPrev = (map.cleanup_prev_at && map.cleanup_prev_at !== "none");
                 cleanCopyPrev.hidden = !hasPrev;
+                // 上次名单被截断且旧戳存了完整名单时，按钮改复制完整名单
+                const prevFull = (map.cleanup_prev_full && map.cleanup_prev_full !== "none")
+                    ? map.cleanup_prev_full : "";
+                const prevTrunc = (map.cleanup_prev_names_truncated === "1") && !!prevFull;
+                cleanCopyPrev.textContent = prevTrunc
+                    ? "复制上次完整名单（共 " + (map.cleanup_prev_count || "0") + " 项）"
+                    : "复制上次清理";
                 cleanCopyPrev.onclick = async (ev) => {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     const dashP = (v) => (v && v !== "none" && v !== "") ? v : "-";
+                    const namesOut = prevTrunc ? prevFull : dashP(map.cleanup_prev_names);
                     const prevLine = "上次清理: at=" + dashP(map.cleanup_prev_at) +
                         " count=" + (map.cleanup_prev_count || "0") +
                         " boot=" + dashP(map.cleanup_prev_boot) +
-                        " names=" + dashP(map.cleanup_prev_names);
+                        " names=" + namesOut;
                     const copied = await copyPlainText(prevLine);
-                    showToast(copied ? "上次清单已复制" : "复制未成功，按清单手抄");
+                    showToast(copied ? (prevTrunc ? "上次完整名单已复制" : "上次清单已复制")
+                                     : "复制未成功，按清单手抄");
                 };
             }
             if (cleanCopyFull) {

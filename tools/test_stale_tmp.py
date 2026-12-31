@@ -229,6 +229,8 @@ try:
     check('I prev_names 带 (+1) 原样继承',
           'cleanup_prev_names=a,b,c,d,e,f(+1)' in third, third.strip())
     check('I 本次 names=backup.stamp', 'cleanup_names=backup.stamp' in third, third.strip())
+    check('I prev_full 继承上一次 cleanup_full(a,b,c,d,e,f,g)',
+          'cleanup_prev_full=a,b,c,d,e,f,g' in third, third.strip())
 except Exception as exc:  # noqa: BLE001
     check('动态段无异常', False, repr(exc))
 

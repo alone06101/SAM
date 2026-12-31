@@ -119,7 +119,7 @@ try:
     (SANDBOX / 'tmp' / 'cleanup.stamp').write_text(
         'cleanup_at=1790000100 cleanup_count=3 cleanup_names=a,b,c cleanup_full=a,b,c cleanup_boot=141'
         ' cleanup_prev_at=1790000000 cleanup_prev_count=2 cleanup_prev_boot=141'
-        ' cleanup_prev_names=a,b,c\n',
+        ' cleanup_prev_names=a,b,c(+2)\n',
         encoding='utf-8')
     collected = run('collect.sh')
     check('collect 退出 0', collected.returncode == 0, collected.stderr[-300:])
@@ -134,7 +134,8 @@ try:
         check('collect 报告头含上一次清理行(一致)带距今',
               '上一次清理: 1790000000 / 2 个（距今 ' in text
               and ' · boot=141（与当前一致）' in text)
-        check('collect 报告头含上次名单行', '上次名单: a,b,c' in text)
+        check('collect 报告头含上次名单行带省略项数',
+              '上次名单: a,b,c(+2)（短表省略 2 项）' in text)
     listed = run('collect.sh', 'list')
     check('collect list 退出 0', listed.returncode == 0, listed.stderr[-200:])
     check('collect list 列出报告', 'SAM-report-' in listed.stdout)

@@ -35,7 +35,7 @@ KEYS = ('state', 'services_down', 'services_down_names', 'services_disabled', 'w
         'v6_delta', 'watch_sec', 'mihomo_sub', 'conclusion', 'abnormal',
         'cleanup_at', 'cleanup_count', 'cleanup_names', 'cleanup_raw',
         'cleanup_full', 'cleanup_boot', 'cleanup_boot_now', 'cleanup_prev_at',
-        'cleanup_prev_count', 'cleanup_prev_age', 'cleanup_prev_boot', 'cleanup_prev_same_boot', 'cleanup_prev_names',
+        'cleanup_prev_count', 'cleanup_prev_age', 'cleanup_prev_boot', 'cleanup_prev_same_boot', 'cleanup_prev_names', 'cleanup_prev_full',
         'cleanup_prev_names_truncated', 'cleanup_prev_hidden',
         'cleanup_same_boot', 'cleanup_names_truncated', 'cleanup_hidden',
         'cleanup_age', 'desc_fail_at', 'desc_fail_age', 'view_at')
@@ -267,6 +267,11 @@ check('diagnose --view 输出 cleanup_prev_age/prev_boot/prev_same_boot',
 check('watchdog 写 cleanup_prev_at/cleanup_prev_count',
       'cleanup_prev_at=%s cleanup_prev_count=%s' in watchdog_src
       and 'cs_prev_at=$(sed -n' in watchdog_src and 'cs_prev_at="none"' in watchdog_src)
+check('diagnose --view 输出 cleanup_prev_full',
+      'cleanup_prev_full=${v_cleanup_prev_full}' in diag_src
+      and 'v_cleanup_prev_full="none"' in diag_src)
+check('watchdog 写 cleanup_prev_full 并在清前读旧 cleanup_full',
+      'cleanup_prev_full=%s' in watchdog_src and 'cs_prev_full=$(sed -n' in watchdog_src)
 check('diagnose --view 输出 cleanup_prev_names_truncated/prev_hidden',
       'cleanup_prev_names_truncated=${v_cleanup_prev_truncated}' in diag_src
       and 'cleanup_prev_hidden=${v_cleanup_prev_hidden}' in diag_src
@@ -506,6 +511,8 @@ try:
           and kv_clpn.get('cleanup_prev_hidden') == '1', res_clpn.stdout[-300:])
     check('prev_names 原值保留 (+1)',
           kv_clpn.get('cleanup_prev_names', '').endswith('backup.stamp(+1)'), res_clpn.stdout[-300:])
+    check('缺 cleanup_prev_full 回落 none', kv_clpn.get('cleanup_prev_full') == 'none',
+          res_clpn.stdout[-300:])
     check('--view cleanup_prev_age 是数字且缺 prev_boot 回落 none/0',
           (kv_clp.get('cleanup_prev_age') or '').isdigit()
           and kv_clp.get('cleanup_prev_boot') == 'none'
@@ -524,6 +531,19 @@ try:
     check('boot.count 141 后 cleanup_prev_boot=140 判不一致',
           kv_clb2.get('cleanup_prev_boot') == '140' and kv_clb2.get('cleanup_prev_same_boot') == '0',
           res_clb2.stdout[-300:])
+    cl_file.write_text('cleanup_at=1790000000 cleanup_count=3 cleanup_names=a,b,c cleanup_full=a,b,c '
+                       'cleanup_boot=140 cleanup_prev_at=1789999000 cleanup_prev_count=7 '
+                       'cleanup_prev_boot=140 '
+                       'cleanup_prev_names=a,b,c(+4) '
+                       'cleanup_prev_full=a,b,c,d,e,f,g\n', encoding='utf-8')
+    res_clpf = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],
+                              capture_output=True, text=True, timeout=120)
+    kv_clpf = parse(res_clpf.stdout)
+    check('--view cleanup_prev_full 输出完整名单',
+          kv_clpf.get('cleanup_prev_full') == 'a,b,c,d,e,f,g', res_clpf.stdout[-300:])
+    check('prev_names (+4) → prev_hidden=4 且 prev_full 独立',
+          kv_clpf.get('cleanup_prev_hidden') == '4'
+          and kv_clpf.get('cleanup_prev_names') == 'a,b,c(+4)', res_clpf.stdout[-300:])
     if boot_file.exists():
         boot_file.unlink()
     res_clb3 = subprocess.run([shell(), str(SANDBOX / 'scripts' / 'diagnose.sh'), '--view'],

@@ -241,7 +241,16 @@ do_collect(){
         cl_prev_names=$(sed -n 's/.*cleanup_prev_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
         if [ -n "${cl_at}" ] && [ -n "${cl_prev_at}" ] && [ "${cl_prev_at}" != "none" ] \
             && [ -n "${cl_prev_names}" ] && [ "${cl_prev_names}" != "none" ]; then
-            echo "上次名单: ${cl_prev_names}"
+            case "${cl_prev_names}" in
+                *"(+"*)
+                    cl_prev_hidden=$(printf '%s' "${cl_prev_names}" | sed -n 's/.*(+\([0-9]*\)).*/\1/p')
+                    case "${cl_prev_hidden}" in ''|*[!0-9]*) cl_prev_hidden=0 ;; esac
+                    echo "上次名单: ${cl_prev_names}（短表省略 ${cl_prev_hidden} 项）"
+                    ;;
+                *)
+                    echo "上次名单: ${cl_prev_names}"
+                    ;;
+            esac
         else
             echo "上次名单: 无"
         fi
