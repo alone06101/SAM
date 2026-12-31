@@ -546,15 +546,20 @@ async function updateDiagView(watchSec, fromCache) {
                     let pNames = (map.cleanup_prev_names && map.cleanup_prev_names !== "none")
                         ? map.cleanup_prev_names.split(",").join(" / ") : "-";
                     // 上次名单被截断时把尾部 (+N) 展开成可读的「… (+N 项)」
+                    let pFullNote = "";
                     if (map.cleanup_prev_names_truncated === "1") {
                         const pHidden = map.cleanup_prev_hidden || "0";
                         pNames = pNames.replace("(+" + pHidden + ")", "… (+" + pHidden + " 项)");
+                        // 旧戳存了完整名单时给出完整项数，明细可直接对照复制按钮
+                        if (map.cleanup_prev_full && map.cleanup_prev_full !== "none") {
+                            pFullNote = " · 完整 " + map.cleanup_prev_full.split(",").length + " 项";
+                        }
                     }
                     prevNote = " · 上次: " + p2(pT.getMonth() + 1) + "-" + p2(pT.getDate()) + " " +
                         p2(pT.getHours()) + ":" + p2(pT.getMinutes()) +
                         (pRel ? "（距今 " + pRel + "）" : "") +
                         " / " + (map.cleanup_prev_count || "0") + " 个" + pBoot +
-                        " · 上次清单: " + pNames;
+                        " · 上次清单: " + pNames + pFullNote;
                 }
                 cleanNames.textContent = "最近清理(" + (map.cleanup_count || "0") + " 项): " + cNames + cHidden +
                     prevNote + " · 原文: " + (map.cleanup_raw || "-") + bootNote;

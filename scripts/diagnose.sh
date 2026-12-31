@@ -665,7 +665,16 @@ fi
 cl_prev_names_all=$(sed -n 's/.*cleanup_prev_names=\([^ ]*\).*/\1/p' "${TMP_PATH}/cleanup.stamp" 2> /dev/null | head -n 1)
 if [ -n "${cl_at_all}" ] && [ -n "${cl_prev_at_all}" ] && [ "${cl_prev_at_all}" != "none" ] \
     && [ -n "${cl_prev_names_all}" ] && [ "${cl_prev_names_all}" != "none" ]; then
-    kv "上次名单" "${cl_prev_names_all}"
+    case "${cl_prev_names_all}" in
+        *"(+"*)
+            cl_prev_hidden_all=$(printf '%s' "${cl_prev_names_all}" | sed -n 's/.*(+\([0-9]*\)).*/\1/p')
+            case "${cl_prev_hidden_all}" in ''|*[!0-9]*) cl_prev_hidden_all=0 ;; esac
+            kv "上次名单" "${cl_prev_names_all}（短表省略 ${cl_prev_hidden_all} 项）"
+            ;;
+        *)
+            kv "上次名单" "${cl_prev_names_all}"
+            ;;
+    esac
 else
     kv "上次名单" "无"
 fi

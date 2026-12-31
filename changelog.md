@@ -1,3 +1,10 @@
+# 2026.09.07.36
+## 全量头「上次名单」省略项数 / 明细完整项数 / cjs prevTrunc 分支用例
+- `scripts/diagnose.sh` 全量报告头「上次名单」在含 (+N) 时追加「（短表省略 N 项）」，与 collect 口径一致
+- `webroot/js/main.js` 明细上次清单截断且 `cleanup_prev_full` 有值时追加「 · 完整 N 项」（N = prev_full 项数）
+- `tools/test_webui_async.cjs`：harness 增 diagStdout、navigator.clipboard、showToast、createElement 并暴露 updateDiagView / copyPlainText；新增 2 用例（truncated=1 + prev_full → 文案「复制上次完整名单（共 8 项）」、names= 取完整、toast「上次完整名单已复制」；truncated=0 → 「复制上次清理」、names= 短表），cjs pass 4→6
+- 回归: `test_diagnose.py` 断言全量头「a,b(+2)（短表省略 2 项）」；`test_webui_monitor.py` 增「 · 完整 」与 prev_full 项数断言
+
 # 2026.09.07.35
 ## 上次完整名单 prev_full 传递 / 复制上次完整名单按钮 / collect 上次名单省略项数
 - `scripts/watchdog.sh` `cleanup_stale_tmp()`：清前读旧戳 `cleanup_full`（缺/null 回落 none，变量 `cs_prev_full`），写戳行追加 `cleanup_prev_full=<名单|none>`

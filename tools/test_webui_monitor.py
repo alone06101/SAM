@@ -55,6 +55,8 @@ check('main.js 复制上次清理绑定与字段',
       and 'cleanCopyPrev.hidden = !hasPrev' in js)
 check('main.js 无清理戳时隐藏上次清理按钮',
       'if (cleanCopyPrev) cleanCopyPrev.hidden = true;' in js)
+check('main.js 明细上次清单截断且 prev_full 时追加完整项数',
+      ' · 完整 ' in js and 'cleanup_prev_full.split(",").length' in js)
 check('main.js 上次完整名单按钮与文案',
       'cleanup_prev_full' in js and '复制上次完整名单（共 ' in js
       and '上次完整名单已复制' in js and 'prevTrunc' in js)

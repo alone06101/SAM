@@ -102,8 +102,8 @@ try:
           diag_boot2.stdout[:500])
     check('报告头上一次清理与当前不一致', '1789990000 / 1 个 · boot=140（与当前不一致' in diag_boot2.stdout,
           diag_boot2.stdout[:600])
-    check('报告头上次名单原值保留 (+2)', '上次名单' in diag_boot.stdout
-          and 'a,b(+2)' in diag_boot.stdout, diag_boot.stdout[:700])
+    check('报告头上次名单原值保留 (+2) 带省略项数', '上次名单' in diag_boot.stdout
+          and 'a,b(+2)（短表省略 2 项）' in diag_boot.stdout, diag_boot.stdout[:700])
     for f in ('cleanup.stamp', 'boot.count'):
         fp = SANDBOX / 'tmp' / f
         if fp.exists():
